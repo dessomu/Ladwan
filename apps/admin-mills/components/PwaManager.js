@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Download, WifiOff, CheckCircle2, X, Smartphone } from "lucide-react";
+import { Download, X, Smartphone } from "lucide-react";
+import OfflineNotice from "./OfflineNotice";
 
 export default function PwaManager({ lang = "hi" }) {
-  const [isOnline, setIsOnline] = useState(true);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -22,29 +22,20 @@ export default function PwaManager({ lang = "hi" }) {
         });
     }
 
-    // 2. Online / Offline network listeners
     if (typeof window !== "undefined") {
-      setIsOnline(navigator.onLine);
-
-      const handleOnline = () => setIsOnline(true);
-      const handleOffline = () => setIsOnline(false);
-
-      window.addEventListener("online", handleOnline);
-      window.addEventListener("offline", handleOffline);
-
-      // 3. Capture beforeinstallprompt for Android / Chrome / Edge
+      // 2. Capture beforeinstallprompt for Android / Chrome / Edge
       const handleBeforeInstall = (e) => {
         e.preventDefault();
         setInstallPrompt(e);
       };
 
-      // 4. Check if already running as installed standalone app
+      // 3. Check if already running as installed standalone app
       const isStandalone =
         window.matchMedia("(display-mode: standalone)").matches ||
         window.navigator.standalone === true;
 
       if (isStandalone) {
-        setIsInstalled(true);
+        queueMicrotask(() => setIsInstalled(true));
       }
 
       window.addEventListener("beforeinstallprompt", handleBeforeInstall);
@@ -54,8 +45,6 @@ export default function PwaManager({ lang = "hi" }) {
       });
 
       return () => {
-        window.removeEventListener("online", handleOnline);
-        window.removeEventListener("offline", handleOffline);
         window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       };
     }
@@ -73,22 +62,8 @@ export default function PwaManager({ lang = "hi" }) {
 
   return (
     <>
-      {/* 1. Offline Mode Indicator Pill */}
-      {!isOnline && (
-        <div className="bg-red-600 text-white text-xs font-semibold px-4 py-2 flex items-center justify-between sticky top-0 z-50 shadow-md">
-          <div className="flex items-center gap-2">
-            <WifiOff className="w-4 h-4 animate-pulse text-red-200" />
-            <span>
-              {lang === "en"
-                ? "Offline Mode Active — Internet disconnected, but all mill data is cached locally."
-                : "📡 ऑफलाइन मोड — इंटरनेट बंद है, लेकिन आपका डेटा फोन पर सुरक्षित है।"}
-            </span>
-          </div>
-          <span className="text-[10px] bg-red-800/80 px-2 py-0.5 rounded font-mono">
-            {lang === "en" ? "OFFLINE" : "ऑफ़लाइन"}
-          </span>
-        </div>
-      )}
+      {/* 1. Graceful Network Offline Notice */}
+      <OfflineNotice lang={lang} />
 
       {/* 2. Download / Install App Banner (When browser triggers installability) */}
       {installPrompt && !isInstalled && !dismissed && (

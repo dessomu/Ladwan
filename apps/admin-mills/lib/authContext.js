@@ -4,11 +4,13 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import {
   subscribeToAuthState,
   loginWithEmail as sharedLoginWithEmail,
+  loginWithRole as sharedLoginWithRole,
   loginWithDemo as sharedLoginWithDemo,
   registerMillOwner as sharedRegisterMillOwner,
   logout as sharedLogout,
   DEMO_USERS,
 } from "@ladwan/database/auth";
+import { ROLES } from "@ladwan/database/schemas";
 import { isFirebaseConfigured } from "@ladwan/database";
 
 const AuthContext = createContext(null);
@@ -21,7 +23,17 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     // Subscribe to auth state (works seamlessly with Firebase Auth & Demo session)
     const unsubscribe = subscribeToAuthState((currentUser) => {
-      setUser(currentUser);
+      // Role enforcement: Mill Admin requires admin or mill_owner role
+      if (currentUser) {
+        const role = currentUser.role;
+        if (role === "admin" || role === "mill_owner") {
+          setUser(currentUser);
+        } else {
+          setUser(null);
+        }
+      } else {
+        setUser(null);
+      }
       setLoading(false);
     });
 
@@ -34,7 +46,7 @@ export function AuthProvider({ children }) {
     setError(null);
     setLoading(true);
     try {
-      const res = await sharedLoginWithEmail(email, password);
+      const res = await sharedLoginWithRole(email, password, ROLES.ADMIN);
       if (!res.success) {
         setError(res.error || "Login failed");
         return res;

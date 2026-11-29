@@ -9,9 +9,13 @@
     "./auth": "./auth.js",
     "./firestore": "./firestore.js",
     "./schemas": "./schemas.js",
+    "./pinAuth": "./pinAuth.js",
     "./seed": "./seed.js",
     "./bridge": "./bridge.js",
     "./geo": "./geo.js"
+  },
+  "scripts": {
+    "purge-db": "node --env-file=../../.env.local ./clean.js"
   },
   "type": "module",
   "dependencies": {

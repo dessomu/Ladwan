@@ -50,6 +50,11 @@ export default function ProductCard({
   const currentPrice = calculatePrice(product.prices || product, selectedWeight);
   const perKgRate = Math.round(currentPrice / currentKg);
 
+  const isAvailable =
+    product.isAvailable !== false &&
+    product.inStock !== false &&
+    Number(product.stockKg ?? 100) > 0;
+
   // Find if this specific variant is already in cart
   const existingCartItem = cartItems.find((item) => {
     if (item.productId !== product.id || item.weightKey !== selectedWeight) return false;
@@ -93,10 +98,18 @@ export default function ProductCard({
 
           {/* Live stock indicator */}
           <div
-            className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full bg-stone-950/85 backdrop-blur-md text-stone-300 text-[10px] font-semibold border border-stone-800"
+            className={`absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-full backdrop-blur-md text-[10px] font-bold border ${
+              isAvailable
+                ? "bg-stone-950/85 text-stone-300 border-stone-800"
+                : "bg-red-950/90 text-red-300 border-red-500/40"
+            }`}
             suppressHydrationWarning
           >
-            {product.stockKg || 450} {lang === "hi" ? "kg उपलब्ध" : "kg in stock"}
+            {isAvailable
+              ? `${product.stockKg ?? 450} ${lang === "hi" ? "kg उपलब्ध" : "kg in stock"}`
+              : lang === "hi"
+              ? "❌ स्टॉक समाप्त"
+              : "❌ Out of Stock"}
           </div>
         </div>
 
@@ -225,19 +238,32 @@ export default function ProductCard({
         {/* Add / Quantity Stepper Button (No price on button) */}
         <button
           type="button"
-          onClick={() => onAddToCart(product, selectedWeight, selectedGrind, currentPrice)}
-          className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 text-stone-950 font-bold text-xs shadow-lg shadow-amber-500/20 flex items-center gap-1.5 transition-all cursor-pointer"
+          disabled={!isAvailable}
+          onClick={() => isAvailable && onAddToCart(product, selectedWeight, selectedGrind, currentPrice)}
+          className={`py-2.5 px-4 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all ${
+            isAvailable
+              ? "bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:scale-95 text-stone-950 shadow-lg shadow-amber-500/20 cursor-pointer"
+              : "bg-stone-800 text-stone-500 border border-stone-700/60 cursor-not-allowed opacity-75"
+          }`}
         >
-          <Plus className="w-3.5 h-3.5 stroke-[3]" />
-          <span suppressHydrationWarning>
-            {quantityInCart > 0
-              ? `${
-                  lang === "hi" ? "और जोड़ें" : "Add More"
-                } (${quantityInCart})`
-              : lang === "hi"
-              ? "टोकरी में जोड़ें"
-              : "Add to Cart"}
-          </span>
+          {isAvailable ? (
+            <>
+              <Plus className="w-3.5 h-3.5 stroke-[3]" />
+              <span suppressHydrationWarning>
+                {quantityInCart > 0
+                  ? `${
+                      lang === "hi" ? "और जोड़ें" : "Add More"
+                    } (${quantityInCart})`
+                  : lang === "hi"
+                  ? "टोकरी में जोड़ें"
+                  : "Add to Cart"}
+              </span>
+            </>
+          ) : (
+            <span suppressHydrationWarning>
+              {lang === "hi" ? "स्टॉक समाप्त" : "Out of Stock"}
+            </span>
+          )}
         </button>
       </div>
     </div>

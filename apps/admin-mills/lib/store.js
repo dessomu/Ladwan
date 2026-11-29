@@ -28,6 +28,7 @@ import {
 } from "./seedData";
 import { soundManager } from "./audioAlert";
 import { translations } from "./translations";
+import { extractItemTotalKg } from "@ladwan/database/schemas";
 
 const STORAGE_KEYS = {
   MILL: "ladwan_admin_mill_v2",
@@ -70,20 +71,17 @@ function calculateMetrics(orders = []) {
   const grinding = orders.filter((o) => o.status === "grinding" || o.status === "in_milling").length;
   const packed = orders.filter((o) => o.status === "packed").length;
   const delivered = orders.filter((o) => o.status === "delivered");
-  const totalRevenue = orders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+  const activeOrders = orders.filter((o) => o.status !== "cancelled");
+  const totalRevenue = activeOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
 
-  const totalKg = orders.reduce((sum, o) => {
-    const itemsKg = (o.items || []).reduce((iSum, it) => {
-      const match = String(it.weight || "").match(/(\d+)/);
-      const kg = match ? Number(match[1]) : 5;
-      return iSum + kg * (it.quantity || 1);
-    }, 0);
+  const totalKg = activeOrders.reduce((sum, o) => {
+    const itemsKg = (o.items || []).reduce((iSum, it) => iSum + extractItemTotalKg(it), 0);
     return sum + itemsKg;
   }, 0);
 
   return {
-    todayTotalKg: totalKg,
-    todayOrdersCount: orders.length,
+    todayTotalKg: Math.round(totalKg * 100) / 100,
+    todayOrdersCount: activeOrders.length,
     todayGrossRevenue: totalRevenue,
     pendingOrdersCount: pending,
     activeGrindingCount: grinding,
@@ -401,21 +399,45 @@ export const millRepository = {
             );
           }
         }
+        // Update primary admin orders key for demo mode cross-app reading
+        localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(updated));
+
+        // Mirror to delivery boy storage if present
+        const delivOrdersKey = "ladwan_delivery_orders_v1";
+        const rawDeliv = localStorage.getItem(delivOrdersKey);
+        if (rawDeliv) {
+          const parsedDeliv = JSON.parse(rawDeliv);
+          const updatedDeliv = parsedDeliv.map((doItem) =>
+            doItem.id === orderId ? { ...doItem, ...extraFields, status: newStatus, orderStatus: newStatus } : doItem
+          );
+          localStorage.setItem(delivOrdersKey, JSON.stringify(updatedDeliv));
+        }
+
         window.dispatchEvent(new Event("ladwan:order-updated"));
+        window.dispatchEvent(new Event("storage"));
       } catch (e) {
         console.warn("[LocalSync] Error syncing order to customer storage:", e);
       }
 
     }
 
-    // Live Firestore sync
-    if (isFirebaseConfigured && orderUpdates) {
-      firestoreUpdateOrderStatus(orderId, newStatus, {
+    // Live Firestore sync (always runs even if localStorage snapshot hadn't synced yet)
+    if (isFirebaseConfigured) {
+      const firestoreExtra = {
         ...extraFields,
         orderStatus: newStatus,
-        ...(orderUpdates.grindingStartedAt ? { grindingStartedAt: orderUpdates.grindingStartedAt } : {}),
-        ...(orderUpdates.deliveredAt ? { deliveredAt: orderUpdates.deliveredAt } : {}),
-      }).catch((err) => console.error("[Firestore] updateOrderStatus error:", err));
+        ...(orderUpdates?.grindingStartedAt ? { grindingStartedAt: orderUpdates.grindingStartedAt } : {}),
+        ...(orderUpdates?.deliveredAt ? { deliveredAt: orderUpdates.deliveredAt } : {}),
+      };
+      if (newStatus === "grinding" && !firestoreExtra.grindingStartedAt) {
+        firestoreExtra.grindingStartedAt = new Date().toISOString();
+      }
+      if (newStatus === "delivered" && !firestoreExtra.deliveredAt) {
+        firestoreExtra.deliveredAt = new Date().toISOString();
+      }
+      firestoreUpdateOrderStatus(orderId, newStatus, firestoreExtra).catch((err) =>
+        console.error("[Firestore] updateOrderStatus error:", err)
+      );
     }
 
     return updated;
@@ -530,8 +552,10 @@ export function useChakkiStore(activeMillId) {
   };
 
   useEffect(() => {
-    setIsClient(true);
-    refreshFromLocalStorage();
+    queueMicrotask(() => {
+      setIsClient(true);
+      refreshFromLocalStorage();
+    });
 
     // 1. Local / Custom Event Listeners
     const handleUpdate = () => {
@@ -595,7 +619,10 @@ export function useChakkiStore(activeMillId) {
       if (typeof unsubProducts === "function") unsubProducts();
       if (typeof unsubOrders === "function") unsubOrders();
     };
-  }, [effectiveMillId]);
+  }, [effectiveMillId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Note: refreshFromLocalStorage is intentionally excluded from deps.
+  // It is a stable initialization helper that reads localStorage; including it
+  // would cause infinite re-subscription on every render cycle.
 
   const currentLang = lang || "hi";
   const t = translations[currentLang] || translations.hi;

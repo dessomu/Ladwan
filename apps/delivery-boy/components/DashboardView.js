@@ -14,6 +14,8 @@ import {
   Zap,
   AlertCircle,
   Navigation,
+  Store,
+  AlertTriangle,
 } from "lucide-react";
 
 function MetricCard({ icon: Icon, value, label, color }) {
@@ -44,8 +46,14 @@ function OrderPoolCard({ order, lang, onAccept, isAccepting }) {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono font-bold text-white">{order.orderNumber || order.id?.slice(-8)}</span>
-              <span className="px-2 py-0.5 text-[9px] font-black rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 animate-pulse">
-                {lang === "hi" ? "डिलीवरी हेतु" : "TO DELIVER"}
+              <span className={`px-2 py-0.5 text-[9px] font-black rounded-full border animate-pulse ${
+                order.status === "packed"
+                  ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                  : "bg-blue-500/20 text-blue-400 border-blue-500/30"
+              }`}>
+                {order.status === "packed"
+                  ? (lang === "hi" ? "📦 पिकअप हेतु तैयार" : "READY FOR PICKUP")
+                  : (lang === "hi" ? "🚴 डिलीवरी हेतु" : "TO DELIVER")}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 mt-0.5">
@@ -85,6 +93,19 @@ function OrderPoolCard({ order, lang, onAccept, isAccepting }) {
           </div>
         )}
 
+        {/* Pickup Chakki */}
+        <div className="flex items-center gap-2 text-xs text-slate-300 bg-slate-950/40 rounded-xl px-3 py-2 border border-slate-800/40">
+          <Store className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <div className="min-w-0 flex-1 truncate">
+            <span className="text-[10px] text-slate-400 block font-medium">
+              {lang === "hi" ? "पिकअप चक्की:" : "Pickup Mill:"}
+            </span>
+            <span className="font-semibold text-white truncate block">
+              {lang === "hi" ? (order.millName || "लाडवां आटा चक्की") : (order.millEnglishName || order.millName || "Ladwan Atta Chakki")}
+            </span>
+          </div>
+        </div>
+
         {/* Address */}
         <div className="flex items-start gap-2 text-xs text-slate-300">
           <MapPin className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
@@ -94,9 +115,9 @@ function OrderPoolCard({ order, lang, onAccept, isAccepting }) {
                 ? (customer.address || order.deliveryAddress?.address || "पता उपलब्ध नहीं")
                 : (customer.englishAddress || customer.address || order.deliveryAddress?.address || "Address unavailable")}
             </p>
-            {(customer.distanceKm || order.distance) && (
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                📍 {customer.distanceKm || order.distance}
+            {(order.distanceFromRiderFormatted || customer.distanceKm || order.distance) && (
+              <p className="text-[10px] text-blue-400 font-semibold mt-0.5">
+                📍 {order.distanceFromRiderFormatted ? `${order.distanceFromRiderFormatted} ${lang === "hi" ? "दूरी" : "away"}` : (customer.distanceKm || order.distance)}
               </p>
             )}
           </div>
@@ -111,12 +132,32 @@ function OrderPoolCard({ order, lang, onAccept, isAccepting }) {
           <span className="font-medium">{customer.phone}</span>
         </a>
 
+        {/* Partial Fulfillment Weight Notice */}
+        {order.partialAdjustment?.isPartial && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-amber-500/15 border border-amber-500/40 rounded-xl px-3 py-2 text-amber-200">
+            <span className="font-bold">
+              ⚖️ {lang === "hi"
+                ? `आंशिक ऑर्डर: ${order.partialAdjustment.originalTotalKg}kg ➔ ${order.partialAdjustment.fulfilledTotalKg}kg`
+                : `Partial Order: ${order.partialAdjustment.originalTotalKg}kg ➔ ${order.partialAdjustment.fulfilledTotalKg}kg`}
+            </span>
+            {order.partialAdjustment.refundDueAmount > 0 && order.partialAdjustment.refundStatus !== "settled" && (
+              <span className="font-extrabold text-sky-300">
+                💰 ₹{order.partialAdjustment.refundDueAmount} {lang === "hi" ? "वापसी" : "Refund"}
+              </span>
+            )}
+          </div>
+        )}
+
         {/* COD reminder */}
         {paymentMethod === "cod" && (
           <div className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
             <Banknote className="w-4 h-4 text-amber-400 shrink-0" />
             <p className="text-[11px] text-amber-300 font-semibold">
-              {lang === "hi"
+              {order.partialAdjustment?.isPartial
+                ? lang === "hi"
+                  ? `वजन अपडेट: केवल ₹${order.totalAmount} नकद लें (पहले ₹${order.partialAdjustment.originalTotalAmount})`
+                  : `Adjusted Total: Collect ₹${order.totalAmount} cash (was ₹${order.partialAdjustment.originalTotalAmount})`
+                : lang === "hi"
                 ? `ग्राहक से ₹${order.totalAmount} नकद लें`
                 : `Collect ₹${order.totalAmount} cash from customer`}
             </p>
@@ -153,21 +194,33 @@ export default function DashboardView({ store, onStartDelivery }) {
     pendingDeliveries,
     completedToday,
     earningsToday,
-    orders,
     acceptOrder,
     activeOrder,
+    lastSessionNotice,
+    dismissSessionNotice,
   } = store;
 
   const [acceptingId, setAcceptingId] = useState(null);
+  const [claimError, setClaimError] = useState(null);
   const isOnline = agentProfile?.isOnline !== false;
 
   const handleAccept = async (orderId) => {
+    setClaimError(null);
     setAcceptingId(orderId);
     try {
-      await acceptOrder(orderId);
+      const res = await acceptOrder(orderId);
+      if (res && res.success === false) {
+        setClaimError(lang === "hi" ? res.error : (res.englishError || res.error));
+        return;
+      }
       onStartDelivery();
     } catch (e) {
       console.error("[DeliveryApp] acceptOrder failed:", e);
+      setClaimError(
+        lang === "hi"
+          ? "ऑर्डर स्वीकार करने में विफल, कृपया पुनः प्रयास करें।"
+          : "Failed to accept order. Please retry."
+      );
     } finally {
       setAcceptingId(null);
     }
@@ -198,6 +251,66 @@ export default function DashboardView({ store, onStartDelivery }) {
         />
       </div>
 
+      {/* Post-Offline External Resolution Banner (If Mill Admin settled/reassigned while phone battery was dead) */}
+      {lastSessionNotice && (
+        <div
+          className={`flex items-start justify-between gap-3 p-3.5 rounded-2xl border text-xs shadow-lg ${
+            lastSessionNotice.type === "admin_completed"
+              ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200 shadow-emerald-950/30"
+              : "bg-amber-500/15 border-amber-500/40 text-amber-200 shadow-amber-950/30"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {lastSessionNotice.type === "admin_completed" ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+            )}
+            <div>
+              <p className="font-bold" suppressHydrationWarning>
+                {lastSessionNotice.type === "admin_completed"
+                  ? (lang === "hi" ? "✓ पिछली डिलीवरी एडमिन द्वारा पूर्ण की गई" : "✓ Previous Delivery Completed by Admin")
+                  : (lang === "hi" ? "⚠️ पिछला ऑर्डर पुनः असाइन किया गया" : "⚠️ Previous Order Reassigned")}
+              </p>
+              <p className="text-[11px] opacity-90 mt-0.5 leading-relaxed" suppressHydrationWarning>
+                {lang === "hi" ? lastSessionNotice.messageHi : lastSessionNotice.messageEn}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={dismissSessionNotice}
+            className="w-6 h-6 rounded-lg bg-black/20 hover:bg-black/40 flex items-center justify-center shrink-0 text-xs font-bold"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Simultaneous Claim Race Error Banner */}
+      {claimError && (
+        <div className="flex items-start justify-between gap-3 p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs shadow-lg shadow-rose-950/30 animate-shake">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-rose-200" suppressHydrationWarning>
+                {lang === "hi" ? "⚠️ ऑर्डर पहले ही बुक हो चुका है!" : "⚠️ Order Already Claimed!"}
+              </p>
+              <p className="text-[11px] text-rose-300/90 mt-0.5 leading-relaxed" suppressHydrationWarning>
+                {claimError}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setClaimError(null)}
+            className="w-6 h-6 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 flex items-center justify-center shrink-0 text-xs font-bold"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Online/Offline Banner */}
       {!isOnline && (
         <div className="flex items-center gap-3 bg-slate-800/60 border border-slate-700/50 rounded-2xl px-4 py-3">
@@ -211,25 +324,35 @@ export default function DashboardView({ store, onStartDelivery }) {
       )}
 
       {/* Active order quick resume banner */}
-      {activeOrder && activeOrder.status === "out_for_delivery" && (
+      {activeOrder && ["out_for_delivery", "returning_to_mill"].includes(activeOrder.status) && (
         <button
           onClick={onStartDelivery}
-          className="w-full bg-gradient-to-r from-blue-950/80 via-slate-900 to-blue-950/60 border border-blue-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3 animate-glow-ring active:scale-[0.98] transition-all"
+          className={`w-full rounded-2xl p-3.5 flex items-center justify-between gap-3 animate-glow-ring active:scale-[0.98] transition-all border ${
+            activeOrder.status === "returning_to_mill"
+              ? "bg-gradient-to-r from-amber-950/80 via-slate-900 to-amber-950/60 border-amber-500/50"
+              : "bg-gradient-to-r from-blue-950/80 via-slate-900 to-blue-950/60 border-blue-500/40"
+          }`}
         >
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-blue-500/20 rounded-xl border border-blue-500/30 flex items-center justify-center shrink-0">
-              <Navigation className="w-4 h-4 text-blue-400" />
+            <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+              activeOrder.status === "returning_to_mill"
+                ? "bg-amber-500/20 border-amber-500/40"
+                : "bg-blue-500/20 border-blue-500/30"
+            }`}>
+              <Navigation className={`w-4 h-4 ${activeOrder.status === "returning_to_mill" ? "text-amber-400" : "text-blue-400"}`} />
             </div>
             <div className="text-left">
-              <p className="text-xs font-black text-blue-300" suppressHydrationWarning>
-                {lang === "hi" ? "🔵 डिलीवरी जारी है" : "🔵 Delivery In Progress"}
+              <p className={`text-xs font-black ${activeOrder.status === "returning_to_mill" ? "text-amber-300" : "text-blue-300"}`} suppressHydrationWarning>
+                {activeOrder.status === "returning_to_mill"
+                  ? (lang === "hi" ? "↩️ चक्की वापसी जारी (Return to Mill)" : "↩️ Returning Bag to Mill")
+                  : (lang === "hi" ? "🔵 डिलीवरी जारी है" : "🔵 Delivery In Progress")}
               </p>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 {activeOrder.orderNumber || activeOrder.id?.slice(-8)} • {activeOrder.customer?.name || "Customer"}
               </p>
             </div>
           </div>
-          <span className="text-xs font-bold text-blue-400" suppressHydrationWarning>
+          <span className={`text-xs font-bold ${activeOrder.status === "returning_to_mill" ? "text-amber-400" : "text-blue-400"}`} suppressHydrationWarning>
             {lang === "hi" ? "जारी रखें →" : "Resume →"}
           </span>
         </button>

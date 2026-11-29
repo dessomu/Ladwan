@@ -5,14 +5,19 @@
  * Haversine formula to compute great-circle distance between two GPS coordinates in km.
  */
 export function calculateDistanceKm(lat1, lon1, lat2, lon2) {
-  if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
+  const nLat1 = Number(lat1);
+  const nLon1 = Number(lon1);
+  const nLat2 = Number(lat2);
+  const nLon2 = Number(lon2);
+  if (isNaN(nLat1) || isNaN(nLon1) || isNaN(nLat2) || isNaN(nLon2)) return 0;
+
   const R = 6371; // Radius of the Earth in km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const dLat = ((nLat2 - nLat1) * Math.PI) / 180;
+  const dLon = ((nLon2 - nLon1) * Math.PI) / 180;
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
+    Math.cos((nLat1 * Math.PI) / 180) *
+      Math.cos((nLat2 * Math.PI) / 180) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
@@ -24,13 +29,18 @@ export function calculateDistanceKm(lat1, lon1, lat2, lon2) {
  * Used to orient the delivery scooter icon on the live map.
  */
 export function calculateBearing(lat1, lon1, lat2, lon2) {
-  if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
-  const y = Math.sin(((lon2 - lon1) * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180);
+  const nLat1 = Number(lat1);
+  const nLon1 = Number(lon1);
+  const nLat2 = Number(lat2);
+  const nLon2 = Number(lon2);
+  if (isNaN(nLat1) || isNaN(nLon1) || isNaN(nLat2) || isNaN(nLon2)) return 0;
+
+  const y = Math.sin(((nLon2 - nLon1) * Math.PI) / 180) * Math.cos((nLat2 * Math.PI) / 180);
   const x =
-    Math.cos((lat1 * Math.PI) / 180) * Math.sin((lat2 * Math.PI) / 180) -
-    Math.sin((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.cos(((lon2 - lon1) * Math.PI) / 180);
+    Math.cos((nLat1 * Math.PI) / 180) * Math.sin((nLat2 * Math.PI) / 180) -
+    Math.sin((nLat1 * Math.PI) / 180) *
+      Math.cos((nLat2 * Math.PI) / 180) *
+      Math.cos(((nLon2 - nLon1) * Math.PI) / 180);
   const theta = Math.atan2(y, x);
   const brng = (theta * 180) / Math.PI;
   return Math.round((brng + 360) % 360);
@@ -65,9 +75,15 @@ export function formatEta(distanceKm, speedKmh = 22) {
  */
 export function generateRouteWaypoints(start, end, steps = 24) {
   if (!start || !end) return [];
+  const startLat = Number(start.lat);
+  const startLng = Number(start.lng);
+  const endLat = Number(end.lat);
+  const endLng = Number(end.lng);
+  if (isNaN(startLat) || isNaN(startLng) || isNaN(endLat) || isNaN(endLng)) return [];
+
   const waypoints = [];
-  const dLat = end.lat - start.lat;
-  const dLng = end.lng - start.lng;
+  const dLat = endLat - startLat;
+  const dLng = endLng - startLng;
 
   // Midpoint lateral offset vector perpendicular to direction of motion
   const perpLat = -dLng * 0.18;
@@ -77,8 +93,8 @@ export function generateRouteWaypoints(start, end, steps = 24) {
     const t = i / steps;
     // Quadratic bezier curve parameter for slight road curve
     const curve = 4 * t * (1 - t);
-    const lat = start.lat + dLat * t + perpLat * curve;
-    const lng = start.lng + dLng * t + perpLng * curve;
+    const lat = startLat + dLat * t + perpLat * curve;
+    const lng = startLng + dLng * t + perpLng * curve;
     waypoints.push({ lat, lng });
   }
 

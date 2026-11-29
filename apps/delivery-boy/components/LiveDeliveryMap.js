@@ -4,7 +4,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Navigation, Play, Pause, RotateCcw, FastForward, ShieldAlert } from "lucide-react";
+import { Navigation } from "lucide-react";
 
 export default function LiveDeliveryMap({
   riderCoords,
@@ -15,10 +15,7 @@ export default function LiveDeliveryMap({
   waypoints = [],
   formattedDistance,
   etaText,
-  isSimulating,
-  onToggleSimulating,
-  onStepForward,
-  onReset,
+  isGpsActive = false,
   lang = "hi",
 }) {
   const mapContainerRef = useRef(null);
@@ -169,6 +166,7 @@ export default function LiveDeliveryMap({
         mapInstanceRef.current = null;
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Update Rider position and heading dynamically on map
@@ -238,39 +236,12 @@ export default function LiveDeliveryMap({
           </div>
         </div>
 
-        {/* Simulation Controls for testing on Laptop/Desktop */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onToggleSimulating}
-            className={`p-2 rounded-xl text-xs font-bold flex items-center gap-1 border transition-all cursor-pointer ${
-              isSimulating
-                ? "bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30"
-                : "bg-blue-600 text-white border-blue-500 hover:bg-blue-500"
-            }`}
-            title={isSimulating ? "Pause Simulation" : "Start Live Simulation"}
-          >
-            {isSimulating ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline text-[11px]">{isSimulating ? "Pause" : "Simulate"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onStepForward}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 active:scale-95 transition-all cursor-pointer"
-            title="Step next waypoint"
-          >
-            <FastForward className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onReset}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 active:scale-95 transition-all cursor-pointer"
-            title="Reset to Mill"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+        {/* Production Real-Time Telemetry HUD */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold font-mono">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>{isGpsActive ? "GPS LIVE" : "LIVE RADAR"}</span>
+          </div>
         </div>
       </div>
     </div>

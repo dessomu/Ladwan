@@ -12,6 +12,7 @@ import {
   Search,
   X,
   Sparkles,
+  LogOut,
 } from "lucide-react";
 
 const SEARCH_TICKER_ITEMS = [
@@ -46,6 +47,9 @@ export default function Header({
   activeOrder,
   onOpenTracking,
   userProfile,
+  currentUser,
+  isAuthenticated,
+  onLogoutCustomer,
   onOpenProfile,
   searchQuery = "",
   onSearchChange,
@@ -249,8 +253,8 @@ export default function Header({
 
           {/* Live Order Tracking Pill (Desktop / Tablet) */}
           {activeOrder &&
-            activeOrder.orderStatus !== "delivered" &&
-            activeOrder.orderStatus !== "cancelled" && (
+            (activeOrder.orderStatus || activeOrder.status) !== "delivered" &&
+            (activeOrder.orderStatus || activeOrder.status) !== "cancelled" && (
               <button
                 type="button"
                 onClick={onOpenTracking}
@@ -295,6 +299,29 @@ export default function Header({
               </div>
             </div>
           </button>
+
+          {/* Quick Sign Out Action (Desktop, shown when signed in) */}
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    lang === "hi"
+                      ? "क्या आप अपने ग्राहक खाते से लॉगआउट करना चाहते हैं?"
+                      : "Are you sure you want to sign out of your customer account?"
+                  )
+                ) {
+                  if (onLogoutCustomer) onLogoutCustomer();
+                }
+              }}
+              title={lang === "hi" ? "लॉगआउट करें (Sign Out)" : "Sign Out"}
+              className="flex items-center justify-center w-8 h-8 rounded-xl bg-stone-950/80 hover:bg-red-950/60 text-stone-400 hover:text-red-400 border border-stone-800 hover:border-red-800/60 transition-all active:scale-95 cursor-pointer shadow-sm"
+              aria-label="Sign Out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           {/* Blinkit-Style Cart Action Button (Desktop & Tablet) */}
           <button

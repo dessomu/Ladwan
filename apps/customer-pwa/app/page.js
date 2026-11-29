@@ -15,6 +15,7 @@ import RatingModal from "../components/RatingModal";
 import UserProfileModal from "../components/UserProfileModal";
 import VerticalItemsCarousel from "../components/VerticalItemsCarousel";
 import PWAInstallBanner from "../components/PWAInstallBanner";
+import OfflineNotice from "../components/OfflineNotice";
 import BottomNavigation from "../components/BottomNavigation";
 import { useCustomerStore } from "../lib/customerStore";
 
@@ -42,10 +43,17 @@ export default function ConsumerPwaHome() {
     t,
     toggleLang,
     userProfile,
+    currentUser,
+    isAuthenticated,
+    loginCustomer,
+    signupCustomer,
+    logoutCustomer,
     updateProfile,
     location,
     setLocation,
     nearbyMills,
+    deliverableMills,
+    isOutOfDeliveryZone,
     selectedMill,
     selectMill,
     products,
@@ -56,6 +64,8 @@ export default function ConsumerPwaHome() {
     clearCart,
     cartSummary,
     activeOrder,
+    orderHistory,
+    verifiedPhones,
     placeOrder,
     cancelOrder,
     advanceOrderStatus,
@@ -117,6 +127,9 @@ export default function ConsumerPwaHome() {
 
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col antialiased selection:bg-amber-500 selection:text-stone-950">
+      {/* Graceful Network Offline Notice */}
+      <OfflineNotice lang={lang} />
+
       {/* Sticky Header with Location, Mill & Cart */}
       <Header
         location={location}
@@ -129,6 +142,9 @@ export default function ConsumerPwaHome() {
         activeOrder={activeOrder}
         onOpenTracking={() => setIsTrackingOpen(true)}
         userProfile={userProfile}
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+        onLogoutCustomer={logoutCustomer}
         onOpenProfile={() => setIsProfileOpen(true)}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -147,8 +163,8 @@ export default function ConsumerPwaHome() {
 
         {/* Live Active Order Notification Pill (if order exists & not closed) */}
         {activeOrder &&
-          activeOrder.orderStatus !== "cancelled" &&
-          activeOrder.orderStatus !== "delivered" && (
+          (activeOrder.orderStatus || activeOrder.status) !== "cancelled" &&
+          (activeOrder.orderStatus || activeOrder.status) !== "delivered" && (
             <div
               onClick={() => setIsTrackingOpen(true)}
               className="mb-5 p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-stone-900 to-amber-500/10 border border-amber-500/40 flex items-center justify-between cursor-pointer hover:border-amber-400 transition-all shadow-lg shadow-amber-500/5 group"
@@ -173,7 +189,13 @@ export default function ConsumerPwaHome() {
                       {activeOrder.orderStatus === "packed" &&
                         (lang === "hi" ? "ताज़ा पैक हुआ • रवाना होने को तैयार" : "Packed Fresh • Ready for Delivery")}
                       {activeOrder.orderStatus === "out_for_delivery" &&
-                        (lang === "hi" ? "डिलीवरी पार्टनर रास्ते में है" : "Out for Delivery • On the Way")}
+                        (activeOrder.deliveryAttempt?.status === "waiting_at_door"
+                          ? (lang === "hi" ? "🚨 दरवाज़े पर राइडर इंतज़ार कर रहे हैं!" : "🚨 Rider Waiting at Your Door!")
+                          : (lang === "hi" ? "डिलीवरी पार्टनर रास्ते में है" : "Out for Delivery • On the Way"))}
+                      {activeOrder.orderStatus === "returning_to_mill" &&
+                        (lang === "hi" ? "↩️ संपर्क न होने से आटा वापस चक्की जा रहा है" : "↩️ Returning to Chakki (Unreachable)")}
+                      {activeOrder.orderStatus === "returned_to_mill" &&
+                        (lang === "hi" ? "🏪 आटा चक्की पर सुरक्षित है • री-डिलीवरी के लिए कॉल करें" : "🏪 Held at Chakki • Call to Reschedule")}
                     </span>
                     <span className="px-1.5 py-0.2 rounded bg-amber-500/30 text-amber-300 text-[10px] font-bold">
                       {lang === "hi" ? "लाइव" : "LIVE"}
@@ -192,6 +214,51 @@ export default function ConsumerPwaHome() {
               </div>
             </div>
           )}
+
+        {/* Out of Delivery Zone Notice */}
+        {isOutOfDeliveryZone && (
+          <div className="mb-4 p-4 rounded-3xl bg-amber-950/60 border-2 border-amber-500/40 text-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xl">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center text-xl shrink-0">
+                📍
+              </div>
+              <div>
+                <p className="text-xs sm:text-sm font-black text-amber-100" suppressHydrationWarning>
+                  {lang === "hi"
+                    ? "वर्तमान पता 5 किमी डिलीवरी क्षेत्र से बाहर है"
+                    : "Location is outside 5 km chakki delivery zone"}
+                </p>
+                <p className="text-[11px] text-amber-300/80 mt-0.5" suppressHydrationWarning>
+                  {lang === "hi"
+                    ? "चक्की सोनारपुर में है। ताज़ा आटा मँगवाने के लिए सोनारपुर हब चुनें।"
+                    : "Chakki is located in Sonarpur. Switch to Sonarpur Hub to browse deliverable attas."}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const sonarpur = {
+                  id: "sonarpur_kolkata",
+                  name: "Sonarpur, Kolkata",
+                  hindiName: "सोनारपुर, कोलकाता",
+                  area: "Station Road, Sonarpur",
+                  city: "Kolkata",
+                  state: "West Bengal",
+                  pincode: "700150",
+                  lat: 22.4385,
+                  lng: 88.4022,
+                };
+                setLocation(sonarpur);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-stone-950 font-black text-xs shrink-0 shadow-md active:scale-95 transition-all"
+            >
+              <span suppressHydrationWarning>
+                {lang === "hi" ? "सोनारपुर चुनें (Switch to Sonarpur)" : "Switch to Sonarpur Hub"}
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Dual Browsing Mode Strip (Atta vs Chakkis - Compact) */}
         <div className="mb-3.5 sm:mb-6">
@@ -604,8 +671,8 @@ export default function ConsumerPwaHome() {
         cartTotal={cartSummary.totalAmount}
         hasActiveOrder={Boolean(
           activeOrder &&
-            activeOrder.orderStatus !== "delivered" &&
-            activeOrder.orderStatus !== "cancelled"
+            (activeOrder.orderStatus || activeOrder.status) !== "delivered" &&
+            (activeOrder.orderStatus || activeOrder.status) !== "cancelled"
         )}
         lang={lang}
       />
@@ -642,6 +709,7 @@ export default function ConsumerPwaHome() {
         selectedMill={selectedMill}
         onProceedToCheckout={() => setIsCheckoutOpen(true)}
         lang={lang}
+        products={products}
       />
 
       <CheckoutModal
@@ -652,12 +720,16 @@ export default function ConsumerPwaHome() {
         selectedMill={selectedMill}
         currentLocation={location}
         userProfile={userProfile}
+        verifiedPhones={verifiedPhones}
+        orderHistory={orderHistory}
         onPlaceOrder={async (orderData) => {
           await placeOrder(orderData);
           setIsCheckoutOpen(false);
           setIsTrackingOpen(true);
         }}
+        isOutOfDeliveryZone={isOutOfDeliveryZone}
         lang={lang}
+        products={products}
       />
 
       <OrderTrackingView
@@ -665,7 +737,6 @@ export default function ConsumerPwaHome() {
         order={activeOrder}
         onClose={() => setIsTrackingOpen(false)}
         onCancelOrder={cancelOrder}
-        onAdvanceStatus={advanceOrderStatus}
         onOpenRating={() => {
           setIsTrackingOpen(false);
           setIsRatingOpen(true);
@@ -685,6 +756,11 @@ export default function ConsumerPwaHome() {
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         userProfile={userProfile}
+        currentUser={currentUser}
+        isAuthenticated={isAuthenticated}
+        onLoginCustomer={loginCustomer}
+        onSignupCustomer={signupCustomer}
+        onLogoutCustomer={logoutCustomer}
         onUpdateProfile={updateProfile}
         location={location}
         onOpenLocationModal={() => {

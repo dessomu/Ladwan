@@ -14,7 +14,7 @@ import MillProfileModal from "../components/MillProfileModal";
 import MasterCatalogModal from "../components/MasterCatalogModal";
 import BottomNavigation from "../components/BottomNavigation";
 import PwaManager from "../components/PwaManager";
-import { Tag, Bell, BookOpen, Store, Wheat, Languages } from "lucide-react";
+import { Tag, Bell, BookOpen, Store, Wheat, Languages, LogOut } from "lucide-react";
 
 export default function ChakkiAdminHome() {
   const router = useRouter();
@@ -51,10 +51,14 @@ export default function ChakkiAdminHome() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isMasterCatalogOpen, setIsMasterCatalogOpen] = useState(false);
 
-  // Authentication barrier: redirect unauthenticated users to /login
+  // Authentication & Role barrier: redirect unauthenticated or non-mill users to /login
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.replace("/login");
+    if (!authLoading) {
+      if (!user) {
+        router.replace("/login");
+      } else if (user.role && user.role !== "admin" && user.role !== "mill_owner") {
+        router.replace("/login");
+      }
     }
   }, [user, authLoading, router]);
 
@@ -76,7 +80,7 @@ export default function ChakkiAdminHome() {
   }
 
   const activeOrdersCount = orders.filter((o) =>
-    ["pending", "grinding", "packed"].includes(o.status)
+    ["pending", "placed", "accepted", "grinding", "in_milling", "packed", "out_for_delivery", "returning_to_mill", "returned_to_mill"].includes(o.status)
   ).length;
 
   return (
@@ -100,10 +104,7 @@ export default function ChakkiAdminHome() {
             statusReason: reason,
           });
         }}
-        onSimulateOrder={simulateIncomingOrder}
-        onPlayChime={playChime}
         onOpenProfile={() => setIsProfileOpen(true)}
-        onResetData={resetAllData}
         isFirebase={isFirebase}
         lang={lang}
         toggleLang={toggleLang}
@@ -191,6 +192,7 @@ export default function ChakkiAdminHome() {
             orders={orders}
             products={products}
             onUpdateStatus={updateOrderStatus}
+            onUpdateStockKg={updateStockKg}
             onSimulateOrder={simulateIncomingOrder}
             lang={lang}
             t={t}
@@ -235,19 +237,38 @@ export default function ChakkiAdminHome() {
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 onClick={() => setIsProfileOpen(true)}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs"
+                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs shadow-md shadow-amber-500/20 active:scale-95 transition-all"
               >
                 {t.editProfile}
               </button>
               <button
                 onClick={toggleLang}
-                className="px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-xs flex items-center gap-1.5 border border-stone-700"
+                className="px-4 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-xs flex items-center gap-1.5 border border-stone-700 active:scale-95 transition-all"
               >
                 <Languages className="w-3.5 h-3.5 text-amber-400" />
                 <span>{lang === "hi" ? "Switch to English" : "हिंदी में बदलें"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (
+                    window.confirm(
+                      lang === "hi"
+                        ? "क्या आप चक्की एडमिन खाते से लॉग आउट करना चाहते हैं?"
+                        : "Are you sure you want to log out of your mill account?"
+                    )
+                  ) {
+                    await logout();
+                    router.push("/login");
+                  }
+                }}
+                className="px-4 py-2.5 rounded-xl bg-red-950/40 hover:bg-red-900/50 text-red-300 border border-red-800/40 font-bold text-xs flex items-center gap-1.5 sm:ml-auto active:scale-95 transition-all"
+              >
+                <LogOut className="w-3.5 h-3.5 text-red-400" />
+                <span>{lang === "hi" ? "लॉग आउट करें (Sign Out)" : "Sign Out"}</span>
               </button>
             </div>
           </div>
@@ -276,6 +297,11 @@ export default function ChakkiAdminHome() {
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         mill={mill}
+        user={user}
+        onLogout={async () => {
+          await logout();
+          router.push("/login");
+        }}
         onSave={(updates) => updateMill(updates)}
         lang={lang}
         onSelectLang={setLang}

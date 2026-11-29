@@ -13,8 +13,11 @@ export const metadata = {
     "हाइपर-लोकल चक्की डिलीवरी नेटवर्क। ऑर्डर आने पर ही गेहूं की ताज़ा पिसाई शुरू होगी। 100% शुद्ध संपूर्ण गेहूं आटा 30-45 मिनट में आपके द्वार।",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192x192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
   },
   appleWebApp: {
     capable: true,

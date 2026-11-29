@@ -6,16 +6,24 @@ import fs from "fs";
 import path from "path";
 import { INITIAL_PRODUCTS } from "./seed.js";
 
+function findProjectRoot() {
+  let curr = process.cwd();
+  for (let i = 0; i < 5; i++) {
+    if (fs.existsSync(path.join(curr, "pnpm-workspace.yaml")) || fs.existsSync(path.join(curr, "apps"))) {
+      return curr;
+    }
+    const parent = path.dirname(curr);
+    if (parent === curr) break;
+    curr = parent;
+  }
+  return process.cwd();
+}
+
 const BRIDGE_FILE_PATH =
   process.env.LADWAN_BRIDGE_PATH ||
-  path.resolve(process.cwd(), "..", "..", ".ladwan-local-bridge.json");
+  path.join(findProjectRoot(), ".ladwan-local-bridge.json");
 
-// Fallback path in workspace root if cwd is already root
-const RESOLVED_PATH = fs.existsSync(/*turbopackIgnore: true*/ BRIDGE_FILE_PATH)
-  ? BRIDGE_FILE_PATH
-  : fs.existsSync(/*turbopackIgnore: true*/ path.resolve(process.cwd(), ".ladwan-local-bridge.json"))
-  ? path.resolve(process.cwd(), ".ladwan-local-bridge.json")
-  : BRIDGE_FILE_PATH;
+const RESOLVED_PATH = BRIDGE_FILE_PATH;
 
 // ── Canonical Demo Profiles ───────────────────────────────────────────────────
 export const DEFAULT_BRIDGE_MILL = {

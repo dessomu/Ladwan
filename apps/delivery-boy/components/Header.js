@@ -1,7 +1,7 @@
 // apps/delivery-boy/components/Header.js
 "use client";
 
-import { Bike, Wifi, WifiOff, Globe } from "lucide-react";
+import { Bike, Wifi, WifiOff, Globe, Lock, LogOut } from "lucide-react";
 
 export default function Header({ store }) {
   const { agentProfile, toggleOnlineStatus, toggleLang, lang, isFirebase } = store;
@@ -67,6 +67,38 @@ export default function Header({ store }) {
                 <span suppressHydrationWarning>{lang === "hi" ? "ऑफलाइन" : "Offline"}</span>
               </>
             )}
+          </button>
+
+          {/* Manual Quick Lock Action */}
+          <button
+            type="button"
+            onClick={() => store.lockRiderSession?.()}
+            title={lang === "hi" ? "पिन लॉक लगाएं (Lock App)" : "Lock App with PIN"}
+            className="w-8 h-8 rounded-xl bg-slate-800/80 hover:bg-blue-950/60 text-slate-400 hover:text-blue-400 border border-slate-700/60 hover:border-blue-800/60 flex items-center justify-center transition-all active:scale-90"
+            aria-label="Lock App"
+          >
+            <Lock className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Sign Out Action */}
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                window.confirm(
+                  lang === "hi"
+                    ? "क्या आप डिलीवरी राइडर खाते से लॉग आउट करना चाहते हैं?"
+                    : "Are you sure you want to log out of your rider account?"
+                )
+              ) {
+                store.logoutRider();
+              }
+            }}
+            title={lang === "hi" ? "लॉग आउट करें (Sign Out)" : "Sign Out"}
+            className="w-8 h-8 rounded-xl bg-slate-800/80 hover:bg-red-950/60 text-slate-400 hover:text-red-400 border border-slate-700/60 hover:border-red-800/60 flex items-center justify-center transition-all active:scale-90"
+            aria-label="Sign Out"
+          >
+            <LogOut className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

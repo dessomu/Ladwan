@@ -6,7 +6,7 @@ import { CheckCircle2, Clock, Package, MapPin, Banknote, CalendarDays, TrendingU
 
 function HistoryCard({ order, lang }) {
   const customer = order.customer || {};
-  const deliveredAt = order.deliveredAt || order.updatedAt;
+  const deliveredAt = order.deliveredAt || order.returnedToMillAt || order.updatedAt;
   const timeStr = deliveredAt
     ? new Date(deliveredAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : "—";
@@ -17,19 +17,24 @@ function HistoryCard({ order, lang }) {
       })
     : "—";
   const isCancelled = order.status === "cancelled";
+  const isReturned = order.status === "returned_to_mill";
 
   return (
-    <div className={`bg-slate-900/70 rounded-2xl border ${isCancelled ? "border-red-900/30" : "border-slate-800/50"} overflow-hidden`}>
+    <div className={`bg-slate-900/70 rounded-2xl border ${
+      isCancelled ? "border-red-900/30" : isReturned ? "border-amber-500/30" : "border-slate-800/50"
+    } overflow-hidden`}>
       <div className="px-3.5 py-2.5 flex items-center justify-between border-b border-slate-800/40">
         <div className="flex items-center gap-2.5">
           <div
             className={`w-8 h-8 rounded-xl flex items-center justify-center text-[11px] font-extrabold font-mono ${
               isCancelled
                 ? "bg-red-900/30 border border-red-800/40 text-red-400"
+                : isReturned
+                ? "bg-amber-500/15 border border-amber-500/30 text-amber-400"
                 : "bg-emerald-500/15 border border-emerald-500/30 text-emerald-400"
             }`}
           >
-            {isCancelled ? "✕" : "✓"}
+            {isCancelled ? "✕" : isReturned ? "↩" : "✓"}
           </div>
           <div>
             <p className="text-[11px] font-mono font-bold text-white">{order.orderNumber || order.id?.slice(-8)}</p>
@@ -38,9 +43,13 @@ function HistoryCard({ order, lang }) {
         </div>
         <div className="text-right">
           <p className="text-sm font-extrabold text-white">₹{order.totalAmount?.toLocaleString("en-IN") || "–"}</p>
-          <p className={`text-[10px] font-bold ${isCancelled ? "text-red-400" : "text-emerald-400"}`} suppressHydrationWarning>
+          <p className={`text-[10px] font-bold ${
+            isCancelled ? "text-red-400" : isReturned ? "text-amber-400" : "text-emerald-400"
+          }`} suppressHydrationWarning>
             {isCancelled
               ? (lang === "hi" ? "रद्द" : "Cancelled")
+              : isReturned
+              ? (lang === "hi" ? "चक्की वापस (RTO)" : "Returned to Mill")
               : (lang === "hi" ? `+₹${order.deliveryFee || 25} कमाई` : `+₹${order.deliveryFee || 25} earned`)}
           </p>
         </div>
@@ -73,13 +82,13 @@ export default function HistoryView({ store }) {
   const { lang, orders, earningsToday, completedToday } = store;
 
   const historyOrders = [...(orders || [])]
-    .filter((o) => o.status === "delivered" || o.status === "cancelled")
-    .sort((a, b) => new Date(b.deliveredAt || b.updatedAt || 0) - new Date(a.deliveredAt || a.updatedAt || 0));
+    .filter((o) => ["delivered", "cancelled", "returned_to_mill"].includes(o.status))
+    .sort((a, b) => new Date(b.deliveredAt || b.returnedToMillAt || b.updatedAt || 0) - new Date(a.deliveredAt || a.returnedToMillAt || a.updatedAt || 0));
 
   // Group by date
   const grouped = {};
   historyOrders.forEach((o) => {
-    const d = new Date(o.deliveredAt || o.updatedAt || 0);
+    const d = new Date(o.deliveredAt || o.returnedToMillAt || o.updatedAt || 0);
     const key = d.toDateString();
     if (!grouped[key]) grouped[key] = [];
     grouped[key].push(o);

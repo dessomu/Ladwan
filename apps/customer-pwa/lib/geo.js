@@ -12,23 +12,32 @@ import { PRESET_LOCALITIES, DELIVERY_POLICY } from "@ladwan/database/schemas";
  * @returns {number} Distance in km
  */
 export function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+  const nLat1 = Number(lat1);
+  const nLon1 = Number(lon1);
+  const nLat2 = Number(lat2);
+  const nLon2 = Number(lon2);
+
   if (
     lat1 === undefined ||
     lon1 === undefined ||
     lat2 === undefined ||
-    lon2 === undefined
+    lon2 === undefined ||
+    isNaN(nLat1) ||
+    isNaN(nLon1) ||
+    isNaN(nLat2) ||
+    isNaN(nLon2)
   ) {
     return 1.5; // fallback safe default
   }
 
   const R = 6371; // Earth's radius in km
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
+  const dLat = toRad(nLat2 - nLat1);
+  const dLon = toRad(nLon2 - nLon1);
 
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) *
-      Math.cos(toRad(lat2)) *
+    Math.cos(toRad(nLat1)) *
+      Math.cos(toRad(nLat2)) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
 

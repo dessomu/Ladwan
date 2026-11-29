@@ -18,6 +18,7 @@ import {
   writeBatch,
   deleteDoc,
   or,
+  runTransaction,
 } from "firebase/firestore";
 
 import { COLLECTIONS, SUBCOLLECTIONS } from "./schemas.js";
@@ -672,6 +673,125 @@ export async function assignDeliveryBoy(orderId, deliveryBoyData = {}) {
 }
 
 /**
+ * Atomically claim an order for a delivery boy using a Firestore transaction.
+ * Guarantees that multiple riders tapping accept at the exact same millisecond cannot both claim it.
+ * Only the first transaction to commit succeeds; any concurrent attempt receives an ALREADY_CLAIMED rejection.
+ *
+ * @param {string} orderId
+ * @param {object} deliveryBoyData - { id, name, phone, englishName }
+ * @returns {Promise<{ success: boolean, order?: object, error?: string, englishError?: string, code?: string, claimedBy?: string }>}
+ */
+export async function claimOrderAtomically(orderId, deliveryBoyData = {}) {
+  if (!isFirebaseConfigured || !db || !orderId) {
+    return { success: true };
+  }
+
+  const orderRef = doc(db, COLLECTIONS.ORDERS, orderId);
+  const agentId = deliveryBoyData.id;
+  const agentName = deliveryBoyData.name || "Delivery Partner";
+  const agentEnglishName = deliveryBoyData.englishName || agentName;
+  const agentPhone = deliveryBoyData.phone || "";
+
+  try {
+    const claimedOrder = await runTransaction(db, async (transaction) => {
+      const orderDoc = await transaction.get(orderRef);
+
+      if (!orderDoc.exists()) {
+        throw new Error("ORDER_NOT_FOUND");
+      }
+
+      const orderData = orderDoc.data();
+
+      // 1a. Reject if order is already being self-dispatched by the mill owner/staff
+      if (orderData.selfDispatched || orderData.deliveryPartnerType === "mill_self") {
+        throw new Error("SELF_DISPATCHED");
+      }
+
+      // 1b. Check if order was already claimed by another rider
+      if (orderData.deliveryBoyId && orderData.deliveryBoyId !== agentId) {
+        const claimedBy = orderData.deliveryBoyName || "another delivery partner";
+        const err = new Error(`ALREADY_CLAIMED:${claimedBy}`);
+        err.claimedBy = claimedBy;
+        throw err;
+      }
+
+      // 2. Check if order is in a claimable status (packed or unassigned out_for_delivery)
+      const claimableStatuses = ["packed", "out_for_delivery"];
+      if (!claimableStatuses.includes(orderData.status)) {
+        throw new Error(`INVALID_STATUS:${orderData.status}`);
+      }
+
+      const now = new Date().toISOString();
+      const updates = {
+        status: "out_for_delivery",
+        orderStatus: "out_for_delivery",
+        deliveryBoyId: agentId,
+        deliveryBoyName: agentName,
+        deliveryBoyPhone: agentPhone,
+        deliveryPartner: {
+          id: agentId,
+          name: agentName,
+          englishName: agentEnglishName,
+          phone: agentPhone,
+        },
+        dispatchedAt: orderData.dispatchedAt || now,
+        claimedAt: now,
+        updatedAt: now,
+      };
+
+      transaction.update(orderRef, updates);
+      return { id: orderId, ...orderData, ...updates };
+    });
+
+    return { success: true, order: claimedOrder };
+  } catch (err) {
+    if (err.message === "SELF_DISPATCHED") {
+      return {
+        success: false,
+        code: "SELF_DISPATCHED",
+        error: "यह ऑर्डर चक्की द्वारा स्वयं डिलीवर किया जा रहा है और बाहरी राइडर के लिए उपलब्ध नहीं है।",
+        englishError: "This order is being self-dispatched by the mill and is not open for pool claiming.",
+      };
+    }
+    if (err.message && err.message.startsWith("ALREADY_CLAIMED")) {
+      const claimedBy = err.message.split(":")[1] || "another delivery partner";
+      return {
+        success: false,
+        code: "ALREADY_CLAIMED",
+        claimedBy,
+        error: `यह ऑर्डर पहले ही ${claimedBy} द्वारा स्वीकार कर लिया गया है।`,
+        englishError: `This order was already accepted by ${claimedBy}.`,
+      };
+    }
+    if (err.message && err.message.startsWith("INVALID_STATUS")) {
+      const status = err.message.split(":")[1];
+      return {
+        success: false,
+        code: "INVALID_STATUS",
+        error: `यह ऑर्डर अब डिलीवरी के लिए उपलब्ध नहीं है (स्थिति: ${status})।`,
+        englishError: `This order is no longer available for delivery (status: ${status}).`,
+      };
+    }
+    if (err.message === "ORDER_NOT_FOUND") {
+      return {
+        success: false,
+        code: "ORDER_NOT_FOUND",
+        error: "ऑर्डर नहीं मिला।",
+        englishError: "Order not found.",
+      };
+    }
+
+    console.warn("[Firestore] claimOrderAtomically error:", err.message);
+    return {
+      success: false,
+      code: "TRANSACTION_FAILED",
+      error: err.message || "Failed to claim order",
+      englishError: err.message || "Failed to claim order",
+    };
+  }
+}
+
+/**
  * Delivery boy marks an order as delivered.
  * Also marks paymentStatus as paid for COD orders.
  * @param {string} orderId
@@ -687,6 +807,10 @@ export async function markOrderDelivered(orderId, extra = {}) {
       isPaid: true,
       deliveredAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+      "liveTracking.isSharing": false,
+      "liveTracking.hasArrivedAtLocation": true,
+      "liveTracking.formattedDistance": "पहुँच गए (Delivered)",
+      "liveTracking.etaText": "Delivered",
       ...extra,
     });
     return true;

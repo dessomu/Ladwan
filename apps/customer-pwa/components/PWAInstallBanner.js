@@ -9,6 +9,12 @@ export default function PWAInstallBanner({ lang }) {
   const [showBanner, setShowBanner] = useState(false);
 
   useEffect(() => {
+    // 1. Register service worker for offline caching and PWA criteria
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    // 2. Capture beforeinstallprompt for Android / Chrome / Edge
     const handler = (e) => {
       e.preventDefault();
       setDeferredPrompt(e);

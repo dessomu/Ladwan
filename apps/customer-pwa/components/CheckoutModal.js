@@ -15,7 +15,10 @@ import {
   Truck,
   ArrowRight,
   Store,
+  Phone,
+  Lock,
 } from "lucide-react";
+import { validateIndianMobile, normalizeIndianMobile } from "@ladwan/database/schemas";
 
 export default function CheckoutModal({
   isOpen,
@@ -25,8 +28,12 @@ export default function CheckoutModal({
   selectedMill,
   currentLocation,
   userProfile,
+  verifiedPhones = [],
+  orderHistory = [],
   onPlaceOrder,
+  isOutOfDeliveryZone = false,
   lang,
+  products = [],
 }) {
   const isDefaultName =
     !userProfile?.name ||
@@ -60,31 +67,37 @@ export default function CheckoutModal({
       const nameToShow = isDefault
         ? (lang === "hi" ? "सोमनाथ बैद्य" : "Somnath Baidya")
         : (lang === "hi" ? userProfile.name : (userProfile.englishName || userProfile.name));
-      if (nameToShow) setCustomerName(nameToShow);
-      if (userProfile.phone) setCustomerPhone(userProfile.phone);
-      if (userProfile.houseFlat) {
-        setFlatNumber(
-          lang === "hi"
-            ? userProfile.houseFlat
-            : (userProfile.englishHouseFlat || userProfile.houseFlat)
-        );
-      }
-      if (userProfile.streetArea) {
-        setAddressLine(
-          lang === "hi"
-            ? userProfile.streetArea
-            : (userProfile.englishStreetArea || userProfile.streetArea)
-        );
-      }
-      if (userProfile.landmark) {
-        setLandmark(
-          lang === "hi"
-            ? userProfile.landmark
-            : (userProfile.englishLandmark || userProfile.landmark)
-        );
-      }
+      queueMicrotask(() => {
+        if (nameToShow) setCustomerName(nameToShow);
+        if (userProfile.phone) setCustomerPhone(userProfile.phone);
+        if (userProfile.houseFlat) {
+          setFlatNumber(
+            lang === "hi"
+              ? userProfile.houseFlat
+              : (userProfile.englishHouseFlat || userProfile.houseFlat)
+          );
+        }
+        if (userProfile.streetArea) {
+          setAddressLine(
+            lang === "hi"
+              ? userProfile.streetArea
+              : (userProfile.englishStreetArea || userProfile.streetArea)
+          );
+        }
+        if (userProfile.landmark) {
+          setLandmark(
+            lang === "hi"
+              ? userProfile.landmark
+              : (userProfile.englishLandmark || userProfile.landmark)
+          );
+        }
+      });
     }
   }, [userProfile, isOpen, lang]);
+
+  const [confirmPhone, setConfirmPhone] = useState("");
+  const [alternatePhone, setAlternatePhone] = useState("");
+  const [showAltPhone, setShowAltPhone] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState("cod"); // "cod" | "upi"
   const [transactionRef, setTransactionRef] = useState("");
@@ -92,6 +105,21 @@ export default function CheckoutModal({
   const [errorMsg, setErrorMsg] = useState("");
 
   if (!isOpen) return null;
+
+  const phoneCheck = validateIndianMobile(customerPhone);
+  const isRepeatTrustedPhone =
+    phoneCheck.valid &&
+    orderHistory.some(
+      (o) =>
+        o.status === "delivered" &&
+        normalizeIndianMobile(o.customerPhone || o.customer?.phone) === phoneCheck.normalized
+    );
+  const isDeviceConfirmedPhone =
+    phoneCheck.valid && verifiedPhones.includes(phoneCheck.normalized);
+  const needsTypoConfirm =
+    phoneCheck.valid && !isRepeatTrustedPhone && !isDeviceConfirmedPhone;
+  const isConfirmMatch =
+    !needsTypoConfirm || normalizeIndianMobile(confirmPhone) === phoneCheck.normalized;
 
   // Mill Owner provides their QR Code in their profile (not text UPI ID)
   const defaultFallbackQr = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
@@ -114,13 +142,30 @@ export default function CheckoutModal({
       );
       return;
     }
-    if (!customerPhone.trim() || customerPhone.replace(/\D/g, "").length < 10) {
+    if (!phoneCheck.valid) {
+      setErrorMsg(lang === "hi" ? phoneCheck.errorHi : phoneCheck.errorEn);
+      return;
+    }
+    if (needsTypoConfirm && !isConfirmMatch) {
       setErrorMsg(
         lang === "hi"
-          ? "कृपया 10 अंकों का मान्य मोबाइल नंबर दर्ज करें"
-          : "Please enter a valid 10-digit mobile number"
+          ? "टाइपिंग गलती रोकने के लिए कृपया नीचे 'नंबर की पुष्टि करें' बॉक्स में अपना 10 अंकों का मोबाइल नंबर दोबारा दर्ज करें।"
+          : "To avoid wrong-number typos (without SMS OTP), please re-type your 10-digit mobile number in the Confirm Phone box."
       );
       return;
+    }
+    let normalizedAlt = "";
+    if (alternatePhone.trim()) {
+      const altCheck = validateIndianMobile(alternatePhone);
+      if (!altCheck.valid) {
+        setErrorMsg(
+          lang === "hi"
+            ? `वैकल्पिक नंबर अमान्य: ${altCheck.errorHi}`
+            : `Alternate phone invalid: ${altCheck.errorEn}`
+        );
+        return;
+      }
+      normalizedAlt = altCheck.normalized;
     }
     if (!flatNumber.trim() && !addressLine.trim()) {
       setErrorMsg(
@@ -150,6 +195,49 @@ export default function CheckoutModal({
       return;
     }
 
+    if (typeof window !== "undefined" && !navigator.onLine) {
+      setErrorMsg(
+        lang === "hi"
+          ? "इंटरनेट कनेक्शन उपलब्ध नहीं है। कृपया इंटरनेट चालू करने के बाद पुनः प्रयास करें।"
+          : "No internet connection. Please reconnect to the internet to place your order."
+      );
+      return;
+    }
+
+    if (isOutOfDeliveryZone) {
+      setErrorMsg(
+        lang === "hi"
+          ? "क्षमा करें, आपका वर्तमान स्थान 5 किमी डिलीवरी क्षेत्र से बाहर है। कृपया सोनारपुर हब चुनें।"
+          : "Delivery is unavailable at current location (outside 5 km radius). Please select a served area."
+      );
+      return;
+    }
+
+    // Pre-flight check: Verify all cart items are currently available and in stock
+    if (Array.isArray(products) && products.length > 0) {
+      const outOfStockItems = cart.filter((item) => {
+        const prod = products.find((p) => p.id === item.productId);
+        if (!prod) return false;
+        return (
+          prod.isAvailable === false ||
+          prod.inStock === false ||
+          Number(prod.stockKg ?? 100) <= 0
+        );
+      });
+
+      if (outOfStockItems.length > 0) {
+        const itemNames = outOfStockItems
+          .map((it) => (lang === "hi" ? it.name : (it.englishName || it.name)))
+          .join(", ");
+        setErrorMsg(
+          lang === "hi"
+            ? `क्षमा करें, निम्न उत्पाद अभी चक्की पर समाप्त (Out of Stock) हो गए हैं: ${itemNames}। कृपया इन्हें टोकरी से हटाकर पुनः प्रयास करें।`
+            : `Sorry, the following item(s) are currently out of stock at the mill: ${itemNames}. Please remove them from your cart to proceed.`
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const fullAddress = `${flatNumber ? flatNumber + ", " : ""}${addressLine}${
@@ -158,7 +246,9 @@ export default function CheckoutModal({
 
       await onPlaceOrder({
         customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
+        customerPhone: phoneCheck.normalized,
+        alternatePhone: normalizedAlt,
+        typoGuardConfirmed: !needsTypoConfirm || isConfirmMatch,
         addressDetails: {
           address: fullAddress,
           area: currentLocation?.area || "",
@@ -238,18 +328,137 @@ export default function CheckoutModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-stone-300 mb-1">
-                  {lang === "hi" ? "मोबाइल नंबर (10 अंक)" : "Phone Number"} *
+                <label className="block text-xs font-semibold text-stone-300 mb-1 flex items-center justify-between">
+                  <span>{lang === "hi" ? "मोबाइल नंबर (10 अंक)" : "Phone Number"} *</span>
+                  {phoneCheck.valid && (isRepeatTrustedPhone || isDeviceConfirmedPhone) && (
+                    <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-0.5">
+                      <ShieldCheck className="w-3 h-3" />
+                      <span>{isRepeatTrustedPhone ? (lang === "hi" ? "विश्वसनीय" : "Trusted") : (lang === "hi" ? "पुष्ट" : "Confirmed")}</span>
+                    </span>
+                  )}
                 </label>
                 <input
                   type="tel"
                   required
                   value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="9876543210"
-                  className="w-full px-3.5 py-2.5 bg-stone-950 border border-stone-800 rounded-xl text-stone-100 text-xs focus:outline-none focus:border-amber-500"
+                  onChange={(e) => {
+                    setCustomerPhone(e.target.value);
+                    setErrorMsg("");
+                  }}
+                  placeholder="8918119210"
+                  className={`w-full px-3.5 py-2.5 bg-stone-950 border rounded-xl text-stone-100 text-xs focus:outline-none ${
+                    customerPhone.trim() && !phoneCheck.valid
+                      ? "border-rose-500/70 focus:border-rose-500"
+                      : phoneCheck.valid
+                      ? "border-emerald-500/50 focus:border-emerald-400"
+                      : "border-stone-800 focus:border-amber-500"
+                  }`}
                 />
+                {customerPhone.trim() && !phoneCheck.valid && (
+                  <p className="text-[10px] text-rose-400 mt-1">
+                    {lang === "hi" ? phoneCheck.errorHi : phoneCheck.errorEn}
+                  </p>
+                )}
               </div>
+            </div>
+
+            {/* Free Zero-Cost Typo Guard & Visual Number Confirmation (Only shown for first-time / new numbers on device) */}
+            {needsTypoConfirm && (
+              <div className="p-3 rounded-2xl bg-amber-950/35 border border-amber-500/40 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                    <span>
+                      {lang === "hi"
+                        ? "नंबर पुष्टि करें (गलती रोकने हेतु — कोई OTP शुल्क नहीं)"
+                        : "Confirm Number (Typo Guard — Free, No SMS OTP needed)"}
+                    </span>
+                  </span>
+                  <span className="font-mono font-extrabold text-white bg-stone-950 px-2 py-0.5 rounded-lg border border-amber-500/30 text-[11px]">
+                    {phoneCheck.spaced}
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={12}
+                    value={confirmPhone}
+                    onPaste={(e) => e.preventDefault()}
+                    onChange={(e) => setConfirmPhone(e.target.value)}
+                    placeholder={
+                      lang === "hi"
+                        ? "पुष्टि के लिए 10 अंक दोबारा टाइप करें..."
+                        : "Re-type 10 digits to confirm (no paste)..."
+                    }
+                    className={`flex-1 px-3 py-2 bg-stone-950 border rounded-xl text-xs text-stone-100 focus:outline-none ${
+                      isConfirmMatch
+                        ? "border-emerald-500/60"
+                        : "border-amber-500/50"
+                    }`}
+                  />
+                  {confirmPhone.length > 0 && (
+                    <span
+                      className={`text-[11px] font-bold px-2.5 py-1.5 rounded-xl shrink-0 ${
+                        isConfirmMatch
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                      }`}
+                    >
+                      {isConfirmMatch
+                        ? lang === "hi"
+                          ? "✓ नंबर मेल खाता है"
+                          : "✓ Matched"
+                        : lang === "hi"
+                        ? "अंक मेल नहीं खाए"
+                        : "Does not match"}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Optional Backup Phone Toggle */}
+            <div>
+              {!showAltPhone ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAltPhone(true)}
+                  className="text-[11px] text-stone-400 hover:text-amber-300 flex items-center gap-1 font-medium transition-colors"
+                >
+                  <Phone className="w-3 h-3" />
+                  <span>
+                    {lang === "hi"
+                      ? "+ वैकल्पिक / घर का दूसरा नंबर जोड़ें (यदि मुख्य फोन बंद हो)"
+                      : "+ Add optional backup family phone (recommended)"}
+                  </span>
+                </button>
+              ) : (
+                <div className="p-2.5 rounded-xl bg-stone-950/70 border border-stone-800 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-semibold text-stone-300">
+                      {lang === "hi" ? "वैकल्पिक नंबर (वैकल्पिक)" : "Backup Mobile Number (Optional)"}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlternatePhone("");
+                        setShowAltPhone(false);
+                      }}
+                      className="text-[10px] text-stone-500 hover:text-stone-300"
+                    >
+                      {lang === "hi" ? "हटाएं" : "Remove"}
+                    </button>
+                  </div>
+                  <input
+                    type="tel"
+                    value={alternatePhone}
+                    onChange={(e) => setAlternatePhone(e.target.value)}
+                    placeholder={lang === "hi" ? "10 अंकों का दूसरा मोबाइल नंबर" : "10-digit backup number"}
+                    className="w-full px-3 py-2 bg-stone-900 border border-stone-800 rounded-xl text-stone-100 text-xs focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              )}
             </div>
           </div>
 

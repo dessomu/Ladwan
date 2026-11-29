@@ -25,6 +25,9 @@ export default function LocationModal({
   const [gpsError, setGpsError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [customAddress, setCustomAddress] = useState("");
+  const [showManualCoords, setShowManualCoords] = useState(false);
+  const [customLat, setCustomLat] = useState(String(currentLocation?.lat || 22.4385));
+  const [customLng, setCustomLng] = useState(String(currentLocation?.lng || 88.4022));
 
   if (!isOpen) return null;
 
@@ -39,17 +42,19 @@ export default function LocationModal({
         hindiName: "वर्तमान जीपीएस स्थान",
         area: "Detected via GPS",
         city: "Nearby",
-        lat: coords.lat,
-        lng: coords.lng,
+        lat: Number(coords.lat),
+        lng: Number(coords.lng),
         isGps: true,
       };
+      setCustomLat(String(coords.lat));
+      setCustomLng(String(coords.lng));
       onSelectLocation(detected);
       onClose();
     } catch (err) {
       setGpsError(
         lang === "hi"
-          ? "जीपीएस सिग्नल नहीं मिला। कृपया नीचे दी गई सूची से इलाका चुनें।"
-          : "Unable to detect GPS. Please pick a preset locality below."
+          ? "जीपीएस सिग्नल नहीं मिला। कृपया नीचे दी गई सूची से इलाका चुनें या मैन्युअल निर्देशांक दर्ज करें।"
+          : "Unable to detect GPS. Please pick a locality below or enter manual coordinates."
       );
     } finally {
       setIsDetecting(false);
@@ -59,14 +64,22 @@ export default function LocationModal({
   const handleCustomSubmit = (e) => {
     e.preventDefault();
     if (!customAddress.trim()) return;
+
+    // Sanitize input coordinates
+    const parsedLat = parseFloat(customLat);
+    const parsedLng = parseFloat(customLng);
+    const validLat = !isNaN(parsedLat) && parsedLat >= -90 && parsedLat <= 90 ? parsedLat : (currentLocation?.lat || 22.4385);
+    const validLng = !isNaN(parsedLng) && parsedLng >= -180 && parsedLng <= 180 ? parsedLng : (currentLocation?.lng || 88.4022);
+
     const manualLoc = {
       id: `custom_${Date.now()}`,
-      name: customAddress.trim(),
-      hindiName: customAddress.trim(),
-      area: customAddress.trim(),
+      name: customAddress.trim().replace(/[<>]/g, ""),
+      hindiName: customAddress.trim().replace(/[<>]/g, ""),
+      area: customAddress.trim().replace(/[<>]/g, ""),
       city: "Kolkata",
-      lat: currentLocation?.lat || 22.4385,
-      lng: currentLocation?.lng || 88.4022,
+      lat: validLat,
+      lng: validLng,
+      isManual: true,
     };
     onSelectLocation(manualLoc);
     onClose();
@@ -218,11 +231,23 @@ export default function LocationModal({
             </div>
           </div>
 
-          {/* Manual Address Input */}
-          <form onSubmit={handleCustomSubmit} className="pt-2 border-t border-stone-800">
-            <label className="block text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-1.5">
-              {lang === "hi" ? "कस्टम पता दर्ज करें" : "Or Enter Custom Address"}
-            </label>
+          {/* Manual Address & Precise Coordinates Input */}
+          <form onSubmit={handleCustomSubmit} className="pt-3 border-t border-stone-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-[11px] font-bold text-stone-400 uppercase tracking-wider">
+                {lang === "hi" ? "कस्टम पता व सटीक निर्देशांक" : "Custom Address & Precise Coordinates"}
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowManualCoords(!showManualCoords)}
+                className="text-[10px] text-amber-400 hover:text-amber-300 font-semibold underline"
+              >
+                {showManualCoords
+                  ? (lang === "hi" ? "निर्देशांक छिपाएँ" : "Hide Coordinates")
+                  : (lang === "hi" ? "सटीक Lat/Lng दर्ज करें" : "Edit Precise Lat/Lng")}
+              </button>
+            </div>
+
             <div className="flex gap-2">
               <input
                 type="text"
@@ -238,11 +263,45 @@ export default function LocationModal({
               <button
                 type="submit"
                 disabled={!customAddress.trim()}
-                className="px-3 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-bold text-xs rounded-xl transition-all"
+                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-bold text-xs rounded-xl transition-all shadow-md active:scale-95 shrink-0"
               >
-                {lang === "hi" ? "सेट करें" : "Set"}
+                {lang === "hi" ? "सेट करें" : "Set Location"}
               </button>
             </div>
+
+            {showManualCoords && (
+              <div className="p-3 bg-stone-950/80 rounded-xl border border-stone-800/80 space-y-2 animate-in fade-in duration-150">
+                <p className="text-[10px] text-stone-400 font-medium">
+                  {lang === "hi"
+                    ? "सटीक चक्की मिलान हेतु अक्षांश व देशांतर (Latitude / Longitude):"
+                    : "Precise coordinates for exact 3-5 km mill distance calculation:"}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-stone-500 block mb-0.5">Latitude (Lat)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={customLat}
+                      onChange={(e) => setCustomLat(e.target.value)}
+                      placeholder="22.4385"
+                      className="w-full px-2.5 py-1.5 bg-stone-900 border border-stone-800 rounded-lg text-stone-200 text-xs font-mono focus:border-amber-500 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-stone-500 block mb-0.5">Longitude (Lng)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={customLng}
+                      onChange={(e) => setCustomLng(e.target.value)}
+                      placeholder="88.4022"
+                      className="w-full px-2.5 py-1.5 bg-stone-900 border border-stone-800 rounded-lg text-stone-200 text-xs font-mono focus:border-amber-500 outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </form>
         </div>
       </div>
