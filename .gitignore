@@ -17,3 +17,4 @@ dist/
 
 # System files
 .DS_Store
+.ladwan-local-bridge.json

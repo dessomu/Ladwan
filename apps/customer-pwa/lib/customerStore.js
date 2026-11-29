@@ -2,23 +2,34 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { isFirebaseConfigured } from "@ladwan/firebase";
+import { isFirebaseConfigured } from "@ladwan/database";
 import {
   listenActiveMills,
   createCustomerOrder,
   listenOrder,
   cancelCustomerOrder,
   submitReview,
-} from "@ladwan/firebase/firestore";
+  listenInventory,
+  saveUser,
+} from "@ladwan/database/firestore";
 import {
   ORDER_STATUS,
   PRESET_LOCALITIES,
-} from "@ladwan/firebase/schemas";
+  normalizeIndianMobile,
+  validateIndianMobile,
+} from "@ladwan/database/schemas";
 
 import {
   ALL_SEED_MILLS,
   INITIAL_PRODUCTS,
-} from "@ladwan/firebase/seed";
+} from "@ladwan/database/seed";
+import {
+  subscribeToAuthState,
+  loginWithRole,
+  registerCustomerUser,
+  ensureCustomerSession,
+  logout as sharedLogout,
+} from "@ladwan/database/auth";
 
 import {
   calculateDistanceKm,
@@ -28,6 +39,7 @@ import {
   DEFAULT_LOCATION,
 } from "./geo.js";
 import { soundManager } from "./sound.js";
+import { translations } from "./translations.js";
 
 const STORAGE_KEYS = {
   LOCATION: "ladwan_customer_location_v1",
@@ -36,6 +48,22 @@ const STORAGE_KEYS = {
   ACTIVE_ORDER_ID: "ladwan_customer_active_order_v1",
   ORDER_HISTORY: "ladwan_customer_orders_v1",
   LANG: "ladwan_customer_lang_v1",
+  PROFILE: "ladwan_customer_profile_v1",
+  VERIFIED_PHONES: "ladwan_customer_verified_phones_v1",
+};
+
+const DEFAULT_PROFILE = {
+  name: "सोमनाथ बैद्य",
+  englishName: "Somnath Baidya",
+  phone: "8918119210",
+  houseFlat: "फ्लैट 4B, ग्रीनफील्ड सिटी",
+  englishHouseFlat: "Flat 4B, Greenfield City",
+  streetArea: "स्टेशन रोड, सोनारपुर",
+  englishStreetArea: "Station Road, Sonarpur",
+  landmark: "सोनारपुर रेलवे स्टेशन के निकट",
+  englishLandmark: "Near Sonarpur Railway Station",
+  defaultGrind: "बारीक (रोटी)",
+  englishDefaultGrind: "Fine (Roti)",
 };
 
 function getStoredJson(key, fallback) {
@@ -55,43 +83,262 @@ function setStoredJson(key, val) {
   } catch {}
 }
 
+export function calculatePrice(pricesOrProduct, weightKey = "5kg") {
+  const kg =
+    weightKey === "1kg"
+      ? 1
+      : weightKey === "2kg"
+      ? 2
+      : weightKey === "5kg"
+      ? 5
+      : weightKey === "10kg"
+      ? 10
+      : 1;
+
+  if (!pricesOrProduct) return 45 * kg;
+
+  let prices = pricesOrProduct;
+  let singlePrice = 0;
+
+  if (typeof pricesOrProduct === "object") {
+    if (pricesOrProduct.prices && typeof pricesOrProduct.prices === "object") {
+      prices = pricesOrProduct.prices;
+    }
+    if (pricesOrProduct.price != null && Number(pricesOrProduct.price) > 0) {
+      singlePrice = Number(pricesOrProduct.price);
+    }
+  } else if (typeof pricesOrProduct === "number" && pricesOrProduct > 0) {
+    singlePrice = pricesOrProduct;
+  }
+
+  // 1. Direct match in prices object
+  if (prices && typeof prices === "object") {
+    if (prices[weightKey] != null && Number(prices[weightKey]) > 0) {
+      return Number(prices[weightKey]);
+    }
+    if (prices["1kg"] != null && Number(prices["1kg"]) > 0) {
+      return Math.round(Number(prices["1kg"]) * kg);
+    }
+    if (prices["5kg"] != null && Number(prices["5kg"]) > 0) {
+      return Math.round((Number(prices["5kg"]) / 5) * kg);
+    }
+    if (prices["10kg"] != null && Number(prices["10kg"]) > 0) {
+      return Math.round((Number(prices["10kg"]) / 10) * kg);
+    }
+    if (prices["2kg"] != null && Number(prices["2kg"]) > 0) {
+      return Math.round((Number(prices["2kg"]) / 2) * kg);
+    }
+  }
+
+  // 2. Single price fallback
+  if (singlePrice > 0) {
+    return Math.round((singlePrice / 5) * kg);
+  }
+
+  // 3. Absolute fallback
+  return 45 * kg;
+}
+
 export function useCustomerStore() {
   const [isClient, setIsClient] = useState(false);
   const [lang, setLang] = useState("hi");
 
-  // Location state (defaults to Sonarpur, Kolkata)
-  const [location, setLocationState] = useState(() =>
-    getStoredJson(STORAGE_KEYS.LOCATION, DEFAULT_LOCATION)
-  );
-
-  // Mills state
-  const [allMills, setAllMills] = useState(ALL_SEED_MILLS);
-  const [selectedMillId, setSelectedMillIdState] = useState(() =>
-    getStoredJson(STORAGE_KEYS.SELECTED_MILL_ID, "mill_annapurna_sonarpur_01")
-  );
-
-  // Cart state
-  const [cart, setCartState] = useState(() =>
-    getStoredJson(STORAGE_KEYS.CART, [])
-  );
-
-  // Active tracking order ID
-  const [activeOrderId, setActiveOrderIdState] = useState(() =>
-    getStoredJson(STORAGE_KEYS.ACTIVE_ORDER_ID, null)
-  );
+  // Predictable initial states identical on SSR and initial client render
+  const [location, setLocationState] = useState(DEFAULT_LOCATION);
+  const [allMills, setAllMills] = useState([]);
+  const [selectedMillId, setSelectedMillIdState] = useState(null);
+  const [cart, setCartState] = useState([]);
+  const [activeOrderId, setActiveOrderIdState] = useState(null);
   const [activeOrder, setActiveOrder] = useState(null);
+  const [orderHistory, setOrderHistory] = useState([]);
+  const [userProfile, setUserProfileState] = useState(DEFAULT_PROFILE);
+  const [verifiedPhones, setVerifiedPhones] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [adminProducts, setAdminProducts] = useState(null);
 
-  // Local order history
-  const [orderHistory, setOrderHistory] = useState(() =>
-    getStoredJson(STORAGE_KEYS.ORDER_HISTORY, [])
-  );
-
-  // Client hydration
+  // Auth State Listener
   useEffect(() => {
-    setIsClient(true);
-    const savedLang = localStorage.getItem(STORAGE_KEYS.LANG);
-    if (savedLang) setLang(savedLang);
+    const unsub = subscribeToAuthState((u) => {
+      if (u) {
+        setCurrentUser(u);
+        setUserProfileState((prev) => ({
+          ...prev,
+          uid: u.uid || prev.uid,
+          name: u.displayName || prev.name,
+          englishName: u.englishDisplayName || u.displayName || prev.englishName,
+          phone: u.phoneNumber || u.phone || prev.phone,
+          email: u.email || "",
+          role: "customer",
+          houseFlat: u.deliveryAddress?.houseFlat || prev.houseFlat,
+          streetArea: u.deliveryAddress?.streetArea || prev.streetArea,
+          landmark: u.deliveryAddress?.landmark || prev.landmark,
+        }));
+      } else {
+        setCurrentUser(null);
+      }
+      setAuthLoading(false);
+    });
+
+    return () => {
+      if (typeof unsub === "function") unsub();
+    };
   }, []);
+
+  const loginCustomer = useCallback(async (email, password) => {
+    const res = await loginWithRole(email, password, "customer");
+    if (res.success && res.user) {
+      setCurrentUser(res.user);
+      setUserProfileState((prev) => {
+        const updated = {
+          ...prev,
+          uid: res.user.uid,
+          name: res.user.displayName || prev.name,
+          email: res.user.email,
+          phone: res.user.phoneNumber || res.user.phone || prev.phone,
+          role: "customer",
+        };
+        setStoredJson(STORAGE_KEYS.PROFILE, updated);
+        return updated;
+      });
+    }
+    return res;
+  }, []);
+
+  const signupCustomer = useCallback(async (data) => {
+    const res = await registerCustomerUser(data);
+    if (res.success && res.user) {
+      setCurrentUser(res.user);
+      setUserProfileState((prev) => {
+        const updated = {
+          ...prev,
+          uid: res.user.uid,
+          name: res.user.displayName,
+          email: res.user.email,
+          phone: res.user.phoneNumber || res.user.phone,
+          houseFlat: data.houseFlat || prev.houseFlat,
+          streetArea: data.streetArea || prev.streetArea,
+          landmark: data.landmark || prev.landmark,
+          role: "customer",
+        };
+        setStoredJson(STORAGE_KEYS.PROFILE, updated);
+        return updated;
+      });
+    }
+    return res;
+  }, []);
+
+  const logoutCustomer = useCallback(async () => {
+    await sharedLogout();
+    setCurrentUser(null);
+  }, []);
+
+  // Client hydration safely executed after initial mount
+  useEffect(() => {
+    queueMicrotask(() => setIsClient(true));
+    const loadLocalAdminProducts = () => {
+      try {
+        const raw = localStorage.getItem("ladwan_admin_products_v2");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setAdminProducts(parsed);
+          }
+        }
+      } catch (e) {}
+    };
+    loadLocalAdminProducts();
+
+    const handleStorage = (e) => {
+      if (e.key === "ladwan_admin_products_v2") {
+        loadLocalAdminProducts();
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("ladwan:admin-store-updated", loadLocalAdminProducts);
+
+    queueMicrotask(() => {
+      const savedLoc = getStoredJson(STORAGE_KEYS.LOCATION, null);
+      if (savedLoc) setLocationState(savedLoc);
+
+      const savedMill = getStoredJson(STORAGE_KEYS.SELECTED_MILL_ID, null);
+      if (savedMill) setSelectedMillIdState(savedMill);
+
+      const savedCart = getStoredJson(STORAGE_KEYS.CART, null);
+      if (savedCart && Array.isArray(savedCart)) setCartState(savedCart);
+
+      const savedOrderId = getStoredJson(STORAGE_KEYS.ACTIVE_ORDER_ID, null);
+      if (savedOrderId) setActiveOrderIdState(savedOrderId);
+
+      const savedOrders = getStoredJson(STORAGE_KEYS.ORDER_HISTORY, null);
+      if (savedOrders && Array.isArray(savedOrders)) setOrderHistory(savedOrders);
+
+      const savedPhones = getStoredJson(STORAGE_KEYS.VERIFIED_PHONES, null);
+      if (savedPhones && Array.isArray(savedPhones)) setVerifiedPhones(savedPhones);
+
+      const savedLang = localStorage.getItem(STORAGE_KEYS.LANG);
+      if (savedLang) setLang(savedLang);
+
+      const savedProfile = getStoredJson(STORAGE_KEYS.PROFILE, null);
+      if (savedProfile) {
+        setUserProfileState({
+          ...DEFAULT_PROFILE,
+          ...savedProfile,
+          englishName:
+            savedProfile.englishName ||
+            (savedProfile.name === "सोमनाथ बैद्य"
+              ? "Somnath Baidya"
+              : savedProfile.name) ||
+            "Somnath Baidya",
+        });
+      }
+    });
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("ladwan:admin-store-updated", loadLocalAdminProducts);
+    };
+  }, []);
+
+  // Update profile callback with Firestore role: "customer" synchronization
+  const updateProfile = useCallback((newProfile) => {
+    setUserProfileState((prev) => {
+      const merged = { ...prev, ...newProfile, role: "customer" };
+      setStoredJson(STORAGE_KEYS.PROFILE, merged);
+
+      if (isFirebaseConfigured) {
+        const phoneClean = merged.phone ? String(merged.phone).replace(/\D/g, "") : "8918119210";
+        const uid = merged.uid || `cust_${phoneClean}`;
+        const userDoc = {
+          uid,
+          displayName: merged.name || "ग्राहक",
+          englishDisplayName: merged.englishName || merged.name || "Customer",
+          phone: merged.phone || "",
+          phoneNumber: merged.phone || "",
+          role: "customer", // explicit role: "customer"
+          status: "active",
+          deliveryAddress: {
+            address: [merged.houseFlat, merged.streetArea, merged.landmark].filter(Boolean).join(", "),
+            houseFlat: merged.houseFlat || "",
+            streetArea: merged.streetArea || "",
+            landmark: merged.landmark || "",
+            area: merged.streetArea || location?.area || "Sonarpur",
+            city: location?.city || "Kolkata",
+            lat: location?.lat || 22.4435,
+            lng: location?.lng || 88.4128,
+          },
+          defaultGrind: merged.defaultGrind || "बारीक (रोटी)",
+          updatedAt: new Date().toISOString(),
+        };
+        saveUser(uid, userDoc).catch((e) => console.warn("[Firestore] saveUser customer:", e.message));
+      }
+
+      return merged;
+    });
+  }, [location]);
+
+  // Multilingual dictionary
+  const t = useMemo(() => translations[lang] || translations.hi, [lang]);
 
   // Sync lang change
   const toggleLang = useCallback(() => {
@@ -110,28 +357,33 @@ export function useCustomerStore() {
     setStoredJson(STORAGE_KEYS.LOCATION, newLoc);
   }, []);
 
-  // 1. Subscribe to active mills (Live Firestore or Fallback)
+  // 1. Subscribe to active mills (Live Firestore)
   useEffect(() => {
     if (isFirebaseConfigured) {
       const unsub = listenActiveMills((liveMills) => {
-        if (liveMills && liveMills.length > 0) {
+        if (Array.isArray(liveMills)) {
           setAllMills(liveMills);
+          if (liveMills.length > 0 && !selectedMillId) {
+            setSelectedMillIdState(liveMills[0].id);
+          }
         }
       });
       return () => unsub();
     }
-  }, []);
+  }, [selectedMillId]);
 
   // 2. Compute nearby mills with distances from customer location
   const millsWithDistance = useMemo(() => {
-    const custLat = location?.lat ?? DEFAULT_LOCATION.lat;
-    const custLng = location?.lng ?? DEFAULT_LOCATION.lng;
+    const custLat = Number(location?.lat ?? DEFAULT_LOCATION.lat);
+    const custLng = Number(location?.lng ?? DEFAULT_LOCATION.lng);
 
     return allMills.map((mill) => {
-      const millLat = mill.location?.lat ?? 22.4385;
-      const millLng = mill.location?.lng ?? 88.4022;
+      const rawLat = mill.location?.lat ?? mill.lat ?? 22.4385;
+      const rawLng = mill.location?.lng ?? mill.lng ?? 88.4022;
+      const millLat = Number(rawLat);
+      const millLng = Number(rawLng);
       const distance = calculateDistanceKm(custLat, custLng, millLat, millLng);
-      const radius = mill.deliveryRadiusKm || 5;
+      const radius = Number(mill.deliveryRadiusKm) || 5;
       const isWithinRadius = distance <= radius;
 
       return {
@@ -144,28 +396,41 @@ export function useCustomerStore() {
     });
   }, [allMills, location]);
 
-  // Filter mills that are currently OPEN and within radius
-  const nearbyMills = useMemo(() => {
-    const withinRadius = millsWithDistance.filter(
+  // Strict within-radius filter (deliverable zone <= 5 km or mill radius)
+  const deliverableMills = useMemo(() => {
+    return millsWithDistance.filter(
       (m) => m.isOpen !== false && m.isWithinRadius
-    );
-    if (withinRadius.length > 0) {
-      return withinRadius.sort((a, b) => a.distanceKm - b.distanceKm);
+    ).sort((a, b) => a.distanceKm - b.distanceKm);
+  }, [millsWithDistance]);
+
+  const isOutOfDeliveryZone = useMemo(() => {
+    return deliverableMills.length === 0 && millsWithDistance.length > 0;
+  }, [deliverableMills, millsWithDistance]);
+
+  // Filter mills that are currently OPEN and within radius, with graceful fallback
+  const nearbyMills = useMemo(() => {
+    if (deliverableMills.length > 0) {
+      return deliverableMills;
     }
-    // If no mill within strict radius, return closest open mill with a tag
+    // If no mill within strict radius, return closest open mill with distance flag
     return millsWithDistance
       .filter((m) => m.isOpen !== false)
       .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [millsWithDistance]);
+  }, [deliverableMills, millsWithDistance]);
 
   // 3. Resolve selected mill
   const selectedMill = useMemo(() => {
-    if (!selectedMillId && nearbyMills.length > 0) {
+    if (nearbyMills.length > 0) {
+      if (selectedMillId) {
+        const found = nearbyMills.find((m) => m.id === selectedMillId);
+        if (found) return found;
+      }
       return nearbyMills[0];
     }
-    const found = millsWithDistance.find((m) => m.id === selectedMillId);
-    if (found) return found;
-    return nearbyMills[0] || millsWithDistance[0];
+    if (millsWithDistance.length > 0) {
+      return millsWithDistance[0];
+    }
+    return null;
   }, [selectedMillId, nearbyMills, millsWithDistance]);
 
   const selectMill = useCallback((millId) => {
@@ -173,21 +438,33 @@ export function useCustomerStore() {
     setStoredJson(STORAGE_KEYS.SELECTED_MILL_ID, millId);
   }, []);
 
-  // 4. Products list (derived from mill inventory or default catalog)
+  // 3b. Subscribe to live mill inventory in Firestore mode
+  useEffect(() => {
+    if (isFirebaseConfigured && selectedMill?.id) {
+      const unsub = listenInventory(selectedMill.id, (liveItems) => {
+        if (Array.isArray(liveItems)) {
+          setAdminProducts(liveItems);
+        }
+      });
+      return () => unsub();
+    }
+  }, [selectedMill?.id]);
+
+  // 4. Products list (derived from mill live inventory)
   const products = useMemo(() => {
-    // If mill has an active inventory array, use it; otherwise provide rich catalog
-    return INITIAL_PRODUCTS.map((p) => {
-      // Calculate dynamic price based on mill's pricing or defaults
+    const catalog =
+      adminProducts && adminProducts.length > 0 ? adminProducts : [];
+    return catalog.map((p) => {
       return {
         ...p,
         millId: selectedMill?.id,
       };
     });
-  }, [selectedMill]);
+  }, [selectedMill, adminProducts]);
 
   // 5. Cart Management
   const addToCart = useCallback(
-    (product, weightKey = "5kg", grindOption = "बारीक (रोटी)") => {
+    (product, weightKey = "5kg", grindOption = "बारीक (रोटी)", explicitPrice = null) => {
       soundManager.playAddCart();
       setCartState((prev) => {
         // Multiplier from weightKey
@@ -203,8 +480,9 @@ export function useCustomerStore() {
             : 5;
 
         const unitPrice =
-          product.prices?.[weightKey] ||
-          (product.prices?.["1kg"] ? product.prices["1kg"] * kg : 45 * kg);
+          explicitPrice != null
+            ? Number(explicitPrice)
+            : calculatePrice(product.prices, weightKey);
 
         const cartItemId = `${product.id}_${weightKey}_${grindOption}`;
 
@@ -302,36 +580,155 @@ export function useCustomerStore() {
     };
   }, [cart]);
 
-  // 6. Live Order Subscription
+  // 6. Live Order, Mill & Products Subscription
   useEffect(() => {
-    if (!activeOrderId) {
-      setActiveOrder(null);
-      return;
-    }
-
     if (isFirebaseConfigured) {
+      if (!activeOrderId) {
+        queueMicrotask(() => setActiveOrder(null));
+        return;
+      }
       const unsub = listenOrder(activeOrderId, (orderData) => {
         if (orderData) {
           setActiveOrder((prev) => {
-            // Ding if status changed
-            if (prev && prev.orderStatus !== orderData.orderStatus) {
+            if (
+              prev &&
+              (prev.orderStatus !== orderData.orderStatus || prev.status !== orderData.status)
+            ) {
               soundManager.playStatusDing();
             }
             return orderData;
+          });
+
+          setOrderHistory((prev) => {
+            const updated = prev.map((o) => (o.id === activeOrderId ? orderData : o));
+            if (!prev.some((o) => o.id === activeOrderId)) {
+              updated.unshift(orderData);
+            }
+            setStoredJson(STORAGE_KEYS.ORDER_HISTORY, updated);
+            return updated;
           });
         }
       });
       return () => unsub();
     } else {
-      // Demo mode fallback: read from local order history
-      const local = orderHistory.find((o) => o.id === activeOrderId);
-      if (local) setActiveOrder(local);
+      // Demo mode: sync with shared bridge and localStorage
+      let isMounted = true;
+      const syncWithBridge = async () => {
+        try {
+          const res = await fetch("/api/bridge/orders", { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.success && isMounted) {
+            // 1. Live Mill Sync from Bridge (e.g. status open/closed, name, UPI QR)
+            if (data.mill) {
+              setAllMills((prev) => {
+                const filtered = prev.filter((m) => m.id !== data.mill.id);
+                return [data.mill, ...filtered];
+              });
+            }
+
+            // 2. Live Products Catalog Sync from Bridge (e.g. price updates)
+            if (Array.isArray(data.products) && data.products.length > 0) {
+              setAdminProducts(data.products);
+            }
+
+            // 3. Live Active Order Tracking
+            if (Array.isArray(data.orders)) {
+              if (activeOrderId) {
+                const found = data.orders.find((o) => o.id === activeOrderId);
+                if (found) {
+                  setActiveOrder((prev) => {
+                    const prevStatus = prev?.orderStatus || prev?.status;
+                    const newStatus = found.orderStatus || found.status;
+                    if (prev && prevStatus !== newStatus) {
+                      soundManager.playStatusDing();
+                    }
+                    return found;
+                  });
+
+                  setOrderHistory((prevHistory) => {
+                    const updated = prevHistory.map((h) => (h.id === activeOrderId ? found : h));
+                    if (!prevHistory.some((h) => h.id === activeOrderId)) {
+                      updated.unshift(found);
+                    }
+                    setStoredJson(STORAGE_KEYS.ORDER_HISTORY, updated);
+                    return updated;
+                  });
+                } else {
+                  setActiveOrder(null);
+                  setActiveOrderIdState(null);
+                  setStoredJson(STORAGE_KEYS.ACTIVE_ORDER_ID, null);
+                }
+              }
+            }
+          }
+        } catch {
+          // Fallback to localStorage if bridge route is unreachable
+          try {
+            const rawOrders = localStorage.getItem(STORAGE_KEYS.ORDER_HISTORY);
+            if (rawOrders && isMounted && activeOrderId) {
+              const parsed = JSON.parse(rawOrders);
+              const found = parsed.find((o) => o.id === activeOrderId);
+              if (found) {
+                setActiveOrder((prev) => {
+                  const prevStatus = prev?.orderStatus || prev?.status;
+                  const newStatus = found.orderStatus || found.status;
+                  if (prev && prevStatus !== newStatus) {
+                    soundManager.playStatusDing();
+                  }
+                  return found;
+                });
+              }
+            }
+          } catch {}
+        }
+      };
+
+      syncWithBridge();
+      const interval = setInterval(syncWithBridge, 1200);
+
+      const handleOrderUpdate = () => syncWithBridge();
+      window.addEventListener("ladwan:order-updated", handleOrderUpdate);
+      window.addEventListener("storage", handleOrderUpdate);
+
+      return () => {
+        isMounted = false;
+        clearInterval(interval);
+        window.removeEventListener("ladwan:order-updated", handleOrderUpdate);
+        window.removeEventListener("storage", handleOrderUpdate);
+      };
     }
-  }, [activeOrderId, orderHistory]);
+  }, [activeOrderId]);
 
   // Place Order Action
   const placeOrder = useCallback(
-    async ({ customerName, customerPhone, addressDetails, paymentMethod, transactionRef }) => {
+    async ({
+      customerName,
+      customerPhone,
+      alternatePhone = "",
+      typoGuardConfirmed = false,
+      addressDetails,
+      paymentMethod,
+      transactionRef,
+    }) => {
+      // Zero-cost phone number structural & anti-dummy validation
+      const phoneCheck = validateIndianMobile(customerPhone);
+      if (!phoneCheck.valid) {
+        throw new Error(lang === "hi" ? phoneCheck.errorHi : phoneCheck.errorEn);
+      }
+      let normalizedAltPhone = "";
+      if (alternatePhone && alternatePhone.trim()) {
+        const altCheck = validateIndianMobile(alternatePhone);
+        if (!altCheck.valid) {
+          throw new Error(
+            lang === "hi"
+              ? `वैकल्पिक नंबर अमान्य है: ${altCheck.errorHi}`
+              : `Alternate number invalid: ${altCheck.errorEn}`
+          );
+        }
+        normalizedAltPhone = altCheck.normalized;
+      }
+
       // Validate Mill status & cart
       if (!selectedMill || selectedMill.isOpen === false) {
         throw new Error(
@@ -339,42 +736,149 @@ export function useCustomerStore() {
         );
       }
 
+      if (isOutOfDeliveryZone) {
+        throw new Error(
+          lang === "hi"
+            ? "क्षमा करें, आपका वर्तमान पता चक्की की डिलीवरी सीमा (5 किमी) से बाहर है। कृपया सोनारपुर या सेवा क्षेत्र चुनें।"
+            : "Delivery unavailable: address is outside the chakki delivery radius (5 km). Please select a served location."
+        );
+      }
+
       if (cart.length === 0) {
         throw new Error("आपकी टोकरी खाली है (Cart is empty).");
       }
 
+      // Pre-flight check: Verify all cart items are currently available and in stock
+      if (Array.isArray(products) && products.length > 0) {
+        const unavailableItem = cart.find((item) => {
+          const prod = products.find((p) => p.id === item.productId);
+          if (!prod) return false;
+          return (
+            prod.isAvailable === false ||
+            prod.inStock === false ||
+            Number(prod.stockKg ?? 100) <= 0
+          );
+        });
+
+        if (unavailableItem) {
+          const itemName =
+            lang === "hi"
+              ? unavailableItem.name
+              : unavailableItem.englishName || unavailableItem.name;
+          throw new Error(
+            lang === "hi"
+              ? `क्षमा करें, '${itemName}' अभी चक्की पर समाप्त (Out of Stock) हो गया है। कृपया इसे टोकरी से हटाएं।`
+              : `Sorry, '${itemName}' is currently out of stock at the mill. Please remove it from your cart.`
+          );
+        }
+      }
+
       const orderId = `ord_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       const orderNumber = `LDW-${Math.floor(1000 + Math.random() * 9000)}`;
+      const tokenNumber = `${Math.floor(10 + Math.random() * 89)}`;
+      const fullAddress = addressDetails.address || location.name;
+      const currentTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const distanceString = selectedMill.distance || (selectedMill.distanceKm ? `${selectedMill.distanceKm} km` : "1.2 km");
+      const distanceKmVal = typeof selectedMill.distanceKm === "number" ? `${selectedMill.distanceKm} km` : (selectedMill.distance || "1.2 km");
+
+      // Ensure customer has an active session (existing login or anonymous guest session)
+      let activeCustomer = currentUser;
+      try {
+        const sessionRes = await ensureCustomerSession({
+          name: customerName,
+          phone: customerPhone,
+          address: fullAddress,
+        });
+        if (sessionRes?.success && sessionRes.user) {
+          activeCustomer = sessionRes.user;
+          if (!currentUser) {
+            setCurrentUser(sessionRes.user);
+          }
+        }
+      } catch (authErr) {
+        console.warn("[CustomerStore] ensureCustomerSession non-blocking warning:", authErr);
+      }
+
+      const assignedCustomerId =
+        activeCustomer?.uid ||
+        currentUser?.uid ||
+        ("usr_cust_" + (phoneCheck.normalized || Date.now()));
+
+      const hasDeliveredHistoryForPhone = orderHistory.some(
+        (o) =>
+          o.status === "delivered" &&
+          normalizeIndianMobile(o.customerPhone || o.customer?.phone) === phoneCheck.normalized
+      );
+      const nowIso = new Date().toISOString();
 
       const newOrder = {
         id: orderId,
         orderNumber,
-        customerId: "cust_" + (customerPhone ? customerPhone.replace(/\D/g, "") : Date.now()),
-        customerName: customerName || "ग्राहक (Customer)",
-        customerPhone: customerPhone || "+91 98000 00000",
-        deliveryAddress: {
-          address: addressDetails.address || location.name,
-          area: addressDetails.area || location.area || "",
-          city: addressDetails.city || location.city || "Kolkata",
-          pincode: addressDetails.pincode || location.pincode || "",
-          instructions: addressDetails.instructions || "",
-          lat: location.lat,
-          lng: location.lng,
+        tokenNumber,
+        customerId: assignedCustomerId,
+        customerName: customerName || activeCustomer?.displayName || currentUser?.displayName || "ग्राहक (Customer)",
+        customerPhone: phoneCheck.normalized || customerPhone || activeCustomer?.phoneNumber || "",
+        alternatePhone: normalizedAltPhone || null,
+        phoneVerification: {
+          normalizedPhone: phoneCheck.normalized,
+          formattedPhone: phoneCheck.spaced,
+          status: hasDeliveredHistoryForPhone ? "repeat_trusted_customer" : "unverified_new_number",
+          isVerified: hasDeliveredHistoryForPhone,
+          typoGuardConfirmed: Boolean(typoGuardConfirmed),
+          method: hasDeliveredHistoryForPhone ? "delivered_order_history" : "zero_cost_format_and_typo_guard",
+          recordedAt: nowIso,
         },
+        customer: {
+          name: customerName || activeCustomer?.displayName || currentUser?.displayName || "ग्राहक (Customer)",
+          englishName: customerName || activeCustomer?.displayName || currentUser?.displayName || "Customer",
+          phone: phoneCheck.normalized || customerPhone || activeCustomer?.phoneNumber || "",
+          alternatePhone: normalizedAltPhone || null,
+          address: fullAddress,
+          englishAddress: fullAddress,
+          distanceKm: distanceKmVal,
+          instructions: addressDetails.instructions || "",
+        },
+        deliveryAddress: {
+          address: fullAddress,
+          houseFlat: addressDetails.flatNumber || "",
+          landmark: addressDetails.landmark || "",
+          area: addressDetails.area || location?.area || "",
+          city: addressDetails.city || location?.city || "Kolkata",
+          pincode: addressDetails.pincode || location?.pincode || "700150",
+          instructions: addressDetails.instructions || "",
+          lat: Number(location?.lat ?? DEFAULT_LOCATION.lat),
+          lng: Number(location?.lng ?? DEFAULT_LOCATION.lng),
+        },
+        currentTime,
+        distance: distanceString,
+        distanceKm: distanceKmVal,
         millId: selectedMill.id,
         millName: selectedMill.name,
         millEnglishName: selectedMill.englishName,
         millPhone: selectedMill.phone,
+        millUpiQrUrl: selectedMill.upiQrUrl || null,
+        millLocation: {
+          lat: selectedMill.location?.lat ?? selectedMill.lat ?? 22.4385,
+          lng: selectedMill.location?.lng ?? selectedMill.lng ?? 88.4022,
+          name: selectedMill.name,
+          englishName: selectedMill.englishName || selectedMill.name,
+          address: selectedMill.address || "",
+        },
         items: cart.map((it) => ({
           productId: it.productId,
           name: it.name,
-          englishName: it.englishName,
+          englishName: it.englishName || it.name,
           category: it.category,
+          weight: it.weightKey,
           weightKey: it.weightKey,
           quantity: it.quantity,
+          kgPerUnit: it.kgPerUnit,
           quantityKg: it.totalKg,
+          totalKg: it.totalKg,
           unitPrice: it.unitPrice,
           totalPrice: it.totalPrice,
+          grind: it.grindOption,
+          englishGrind: it.grindOption,
           grindOption: it.grindOption,
           imageUrl: it.imageUrl,
         })),
@@ -384,8 +888,10 @@ export function useCustomerStore() {
         totalKg: cartSummary.totalKg,
         paymentMethod: paymentMethod || "cod",
         paymentStatus:
-          paymentMethod === "upi" ? "payment_verification_pending" : "pending",
+          paymentMethod === "upi" ? "payment_verification_pending" : "cod_pending",
+        isPaid: false,
         orderStatus: "placed",
+        status: "placed",
         transactionRef: transactionRef || "",
         deliveryBoyId: null,
         deliveryBoyName: null,
@@ -398,6 +904,25 @@ export function useCustomerStore() {
       // Live Firestore write
       if (isFirebaseConfigured) {
         await createCustomerOrder(newOrder);
+        // Persist customer profile with role: "customer" in Firestore users collection
+        saveUser(assignedCustomerId, {
+          uid: assignedCustomerId,
+          displayName: customerName || activeCustomer?.displayName || "ग्राहक (Customer)",
+          phone: customerPhone || activeCustomer?.phoneNumber || "",
+          phoneNumber: customerPhone || activeCustomer?.phoneNumber || "",
+          role: "customer", // explicit role: "customer"
+          status: "active",
+          deliveryAddress: newOrder.deliveryAddress,
+          lastOrderAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }).catch((e) => console.warn("[Firestore] saveUser customer profile:", e.message));
+      }
+
+      // Remember normalized phone locally on this device to avoid repeat typo prompts
+      if (phoneCheck.normalized && !verifiedPhones.includes(phoneCheck.normalized)) {
+        const nextVerified = [phoneCheck.normalized, ...verifiedPhones].slice(0, 10);
+        setVerifiedPhones(nextVerified);
+        setStoredJson(STORAGE_KEYS.VERIFIED_PHONES, nextVerified);
       }
 
       // Update local history
@@ -416,7 +941,19 @@ export function useCustomerStore() {
 
       return newOrder;
     },
-    [cart, cartSummary, selectedMill, location, orderHistory, clearCart]
+    [
+      cart,
+      cartSummary,
+      selectedMill,
+      location,
+      orderHistory,
+      verifiedPhones,
+      clearCart,
+      currentUser,
+      isOutOfDeliveryZone,
+      lang,
+      products,
+    ]
   );
 
   // Cancel Order Action
@@ -548,12 +1085,22 @@ export function useCustomerStore() {
   return {
     isClient,
     lang,
+    t,
     setLang,
     toggleLang,
+    userProfile,
+    currentUser,
+    isAuthenticated: Boolean(currentUser),
+    loginCustomer,
+    signupCustomer,
+    logoutCustomer,
+    updateProfile,
     location,
     setLocation,
     allMills,
     nearbyMills,
+    deliverableMills,
+    isOutOfDeliveryZone,
     selectedMill,
     selectMill,
     products,
@@ -570,6 +1117,7 @@ export function useCustomerStore() {
       setStoredJson(STORAGE_KEYS.ACTIVE_ORDER_ID, id);
     },
     orderHistory,
+    verifiedPhones,
     placeOrder,
     cancelOrder,
     advanceOrderStatus,

@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/authContext";
 import { translations } from "@/lib/translations";
+import { validateIndianMobile } from "@ladwan/database/schemas";
+import OfflineNotice from "@/components/OfflineNotice";
 import {
   Wheat,
   Store,
@@ -21,6 +23,7 @@ import {
   Sparkles,
   ChevronRight,
   Check,
+  Crosshair,
 } from "lucide-react";
 
 export default function LoginPage() {
@@ -47,6 +50,7 @@ export default function LoginPage() {
   const [loginPassword, setLoginPassword] = useState("");
 
   // Signup form state
+  const [detectingSignupGps, setDetectingSignupGps] = useState(false);
   const [signupData, setSignupData] = useState({
     ownerName: "",
     phone: "",
@@ -59,13 +63,17 @@ export default function LoginPage() {
     city: "Gurugram",
     pincode: "122001",
     millingCapacityKgPerHour: 100,
+    lat: "22.4385",
+    lng: "88.4022",
   });
 
   // Load saved language on mount
   useEffect(() => {
     if (typeof window !== "undefined") {
       const savedLang = localStorage.getItem("ladwan_admin_lang_v1");
-      if (savedLang) setLang(savedLang);
+      if (savedLang) {
+        queueMicrotask(() => setLang(savedLang));
+      }
     }
   }, []);
 
@@ -94,13 +102,22 @@ export default function LoginPage() {
     setLocalError("");
     clearError();
 
+    if (typeof window !== "undefined" && !navigator.onLine) {
+      setLocalError(
+        lang === "hi"
+          ? "इंटरनेट कनेक्शन उपलब्ध नहीं है। कृपया नेटवर्क चालू करने के बाद पुनः प्रयास करें।"
+          : "No internet connection. Please check your network and try again."
+      );
+      return;
+    }
+
     if (!loginEmail.trim() || !loginPassword.trim()) {
       setLocalError(lang === "hi" ? "कृपया ईमेल और पासवर्ड दर्ज करें।" : "Please enter email and password.");
       return;
     }
 
     setSubmitting(true);
-    const res = await loginWithEmail(loginEmail, loginPassword);
+    const res = await loginWithEmail(loginEmail.trim().toLowerCase(), loginPassword);
     setSubmitting(false);
 
     if (res.success) {
@@ -124,13 +141,51 @@ export default function LoginPage() {
     }
   };
 
+  const handleDetectSignupGps = () => {
+    if (typeof window === "undefined" || !navigator.geolocation) {
+      setLocalError(lang === "hi" ? "जीपीएस इस डिवाइस में उपलब्ध नहीं है।" : "GPS not supported on this device.");
+      return;
+    }
+    setDetectingSignupGps(true);
+    setLocalError("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setSignupData((prev) => ({
+          ...prev,
+          lat: String(pos.coords.latitude.toFixed(6)),
+          lng: String(pos.coords.longitude.toFixed(6)),
+        }));
+        setDetectingSignupGps(false);
+      },
+      () => {
+        setDetectingSignupGps(false);
+        setLocalError(lang === "hi" ? "जीपीएस सिग्नल प्राप्त नहीं हुआ। कृपया मैन्युअल निर्देशांक भरें।" : "Could not obtain GPS. Please enter coordinates manually.");
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
   const handleRegister = async (e) => {
     e.preventDefault();
     setLocalError("");
     clearError();
 
+    if (typeof window !== "undefined" && !navigator.onLine) {
+      setLocalError(
+        lang === "hi"
+          ? "इंटरनेट कनेक्शन उपलब्ध नहीं है। कृपया नेटवर्क चालू करने के बाद पुनः प्रयास करें।"
+          : "No internet connection. Please check your network and try again."
+      );
+      return;
+    }
+
     if (!signupData.ownerName.trim()) {
       setLocalError(lang === "hi" ? "कृपया चक्की मालिक का नाम दर्ज करें।" : "Please enter owner name.");
+      return;
+    }
+    const phoneCheck = validateIndianMobile(signupData.phone);
+    if (!phoneCheck.valid) {
+      setLocalError(lang === "hi" ? phoneCheck.errorHi : phoneCheck.errorEn);
       return;
     }
     if (!signupData.email.trim() || !signupData.password.trim()) {
@@ -146,8 +201,26 @@ export default function LoginPage() {
       return;
     }
 
+    const cleanLat = parseFloat(signupData.lat);
+    const cleanLng = parseFloat(signupData.lng);
+    const sanitizedSignup = {
+      ...signupData,
+      ownerName: signupData.ownerName.trim().replace(/[<>]/g, ""),
+      millName: signupData.millName.trim().replace(/[<>]/g, ""),
+      millEnglishName: (signupData.millEnglishName || signupData.millName).trim().replace(/[<>]/g, ""),
+      email: signupData.email.trim().toLowerCase(),
+      phone: phoneCheck.normalized,
+      address: signupData.address.trim().replace(/[<>]/g, ""),
+      area: signupData.area.trim().replace(/[<>]/g, ""),
+      city: signupData.city.trim().replace(/[<>]/g, ""),
+      location: {
+        lat: !isNaN(cleanLat) && cleanLat >= -90 && cleanLat <= 90 ? cleanLat : 22.4385,
+        lng: !isNaN(cleanLng) && cleanLng >= -180 && cleanLng <= 180 ? cleanLng : 88.4022,
+      },
+    };
+
     setSubmitting(true);
-    const res = await registerMillOwner(signupData);
+    const res = await registerMillOwner(sanitizedSignup);
     setSubmitting(false);
 
     if (res.success) {
@@ -161,6 +234,9 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col justify-between relative overflow-hidden">
+      {/* Graceful Network Offline Notice */}
+      <OfflineNotice lang={lang} />
+
       {/* Background ambient decorative glows */}
       <div className="absolute -top-40 -left-40 w-96 h-96 bg-amber-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute top-1/2 -right-40 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -318,59 +394,67 @@ export default function LoginPage() {
                 </button>
               </form>
 
-              {/* 1-Click Instant Demo Login Option */}
-              <div className="mt-6 pt-5 border-t border-stone-800">
-                <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold mb-3">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{t.orDemoLogin}</span>
-                </div>
+              {/* 1-Click Instant Demo Login Option (only shown when Firebase is not configured) */}
+              {!isFirebaseConfigured ? (
+                <div className="mt-6 pt-5 border-t border-stone-800">
+                  <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold mb-3">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{t.orDemoLogin}</span>
+                  </div>
 
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleDemoLogin("mill_owner_1")}
-                    className="w-full p-3 rounded-xl bg-stone-950 hover:bg-stone-800/80 border border-amber-500/20 hover:border-amber-500/40 text-left transition-all group flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                        <Store className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-stone-200 group-hover:text-amber-300">
-                          {t.demoShreeRam}
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleDemoLogin("mill_owner_1")}
+                      className="w-full p-3 rounded-xl bg-stone-950 hover:bg-stone-800/80 border border-amber-500/20 hover:border-amber-500/40 text-left transition-all group flex items-center justify-between"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                          <Store className="w-4 h-4" />
                         </div>
-                        <div className="text-[10px] text-stone-500">
-                          Sector 14, Gurugram • 120 kg/hr Stone Mill
+                        <div>
+                          <div className="text-xs font-semibold text-stone-200 group-hover:text-amber-300">
+                            {t.demoShreeRam}
+                          </div>
+                          <div className="text-[10px] text-stone-500">
+                            Sector 14, Gurugram • 120 kg/hr Stone Mill
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-stone-500 group-hover:text-amber-400 transition-transform group-hover:translate-x-0.5" />
-                  </button>
+                      <ChevronRight className="w-4 h-4 text-stone-500 group-hover:text-amber-400 transition-transform group-hover:translate-x-0.5" />
+                    </button>
 
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleDemoLogin("mill_owner_2")}
-                    className="w-full p-3 rounded-xl bg-stone-950 hover:bg-stone-800/80 border border-stone-800 hover:border-amber-500/30 text-left transition-all group flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-stone-800 border border-stone-700 flex items-center justify-center text-stone-300">
-                        <Store className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-semibold text-stone-200 group-hover:text-amber-300">
-                          {t.demoKrishna}
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleDemoLogin("mill_owner_2")}
+                      className="w-full p-3 rounded-xl bg-stone-950 hover:bg-stone-800/80 border border-stone-800 hover:border-amber-500/30 text-left transition-all group flex items-center justify-between"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-stone-800 border border-stone-700 flex items-center justify-center text-stone-300">
+                          <Store className="w-4 h-4" />
                         </div>
-                        <div className="text-[10px] text-stone-500">
-                          Old Railway Road • Emery & Stone Grinders
+                        <div>
+                          <div className="text-xs font-semibold text-stone-200 group-hover:text-amber-300">
+                            {t.demoKrishna}
+                          </div>
+                          <div className="text-[10px] text-stone-500">
+                            Old Railway Road • Emery & Stone Grinders
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-stone-500 group-hover:text-amber-400 transition-transform group-hover:translate-x-0.5" />
-                  </button>
+                      <ChevronRight className="w-4 h-4 text-stone-500 group-hover:text-amber-400 transition-transform group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="mt-5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300 font-semibold text-center">
+                  {lang === "hi"
+                    ? "लाइव सुरक्षा मोड सक्रिय: कृपया पंजीकृत चक्की एडमिन ईमेल और पासवर्ड से लॉगिन करें।"
+                    : "Live Security Mode: Please sign in with verified Mill Admin credentials."}
+                </div>
+              )}
             </div>
           )}
 
@@ -543,6 +627,47 @@ export default function LoginPage() {
                     placeholder={t.capacityPlaceholder}
                     className="w-full px-3 py-2 bg-stone-950 border border-stone-800 rounded-xl text-stone-100 text-xs focus:outline-none focus:border-amber-500"
                   />
+                </div>
+
+                {/* Mill GPS Coordinates */}
+                <div className="p-3 bg-stone-950/80 rounded-xl border border-stone-800/80 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>{lang === "hi" ? "चक्की का सटीक जीपीएस स्थान" : "Mill GPS Coordinates"}</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleDetectSignupGps}
+                      disabled={detectingSignupGps}
+                      className="px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-bold flex items-center gap-1 transition-colors"
+                    >
+                      <Crosshair className={`w-3 h-3 ${detectingSignupGps ? "animate-spin text-amber-400" : ""}`} />
+                      <span>{detectingSignupGps ? (lang === "hi" ? "ढूँढ रहे हैं..." : "Detecting...") : (lang === "hi" ? "जीपीएस से भरें" : "Auto-Detect")}</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] text-stone-400 block mb-0.5">Latitude (अक्षांश)</label>
+                      <input
+                        type="text"
+                        value={signupData.lat}
+                        onChange={(e) => setSignupData({ ...signupData, lat: e.target.value })}
+                        placeholder="22.4385"
+                        className="w-full px-2.5 py-1.5 bg-stone-900 border border-stone-800 rounded-lg text-stone-100 font-mono text-xs focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-stone-400 block mb-0.5">Longitude (देशांतर)</label>
+                      <input
+                        type="text"
+                        value={signupData.lng}
+                        onChange={(e) => setSignupData({ ...signupData, lng: e.target.value })}
+                        placeholder="88.4022"
+                        className="w-full px-2.5 py-1.5 bg-stone-900 border border-stone-800 rounded-lg text-stone-100 font-mono text-xs focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 

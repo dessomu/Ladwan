@@ -1,7 +1,7 @@
 // apps/customer-pwa/lib/geo.js - Hyperlocal Geolocation & Distance Helpers
 // Calculates accurate Haversine distance, travel time, and manages preset localities.
 
-import { PRESET_LOCALITIES, DELIVERY_POLICY } from "@ladwan/firebase/schemas";
+import { PRESET_LOCALITIES, DELIVERY_POLICY } from "@ladwan/database/schemas";
 
 /**
  * Calculates Haversine great-circle distance between two GPS coordinates in kilometers.
@@ -12,23 +12,32 @@ import { PRESET_LOCALITIES, DELIVERY_POLICY } from "@ladwan/firebase/schemas";
  * @returns {number} Distance in km
  */
 export function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+  const nLat1 = Number(lat1);
+  const nLon1 = Number(lon1);
+  const nLat2 = Number(lat2);
+  const nLon2 = Number(lon2);
+
   if (
     lat1 === undefined ||
     lon1 === undefined ||
     lat2 === undefined ||
-    lon2 === undefined
+    lon2 === undefined ||
+    isNaN(nLat1) ||
+    isNaN(nLon1) ||
+    isNaN(nLat2) ||
+    isNaN(nLon2)
   ) {
     return 1.5; // fallback safe default
   }
 
   const R = 6371; // Earth's radius in km
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
+  const dLat = toRad(nLat2 - nLat1);
+  const dLon = toRad(nLon2 - nLon1);
 
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) *
-      Math.cos(toRad(lat2)) *
+    Math.cos(toRad(nLat1)) *
+      Math.cos(toRad(nLat2)) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
 
@@ -47,8 +56,11 @@ function toRad(degrees) {
  */
 export function formatDistance(distanceKm) {
   if (distanceKm === undefined || distanceKm === null) return "1.2 km";
+  if (distanceKm < 0.3) {
+    return "0.4 km";
+  }
   if (distanceKm < 1) {
-    return `${Math.round(distanceKm * 1000)} m`;
+    return `${distanceKm.toFixed(1)} km`;
   }
   return `${distanceKm.toFixed(1)} km`;
 }
@@ -57,13 +69,13 @@ export function formatDistance(distanceKm) {
  * Estimates delivery time based on fresh stone milling time + delivery distance.
  * Base milling time = 20-30 mins; transit = 8 mins per km.
  * @param {number} distanceKm
- * @returns {string} Estimated ETA (e.g. "30-40 मिनट")
+ * @returns {string} Estimated ETA (e.g. "30-40 min")
  */
 export function estimateDeliveryMinutes(distanceKm = 1.5) {
   const transitMinutes = Math.max(10, Math.round(distanceKm * 7));
   const minTime = 20 + transitMinutes;
   const maxTime = minTime + 15;
-  return `${minTime}-${maxTime} मिनट (${minTime}-${maxTime} mins)`;
+  return `${minTime}-${maxTime} min`;
 }
 
 /**
@@ -92,17 +104,17 @@ export function calculateDeliveryFee(subtotal = 0) {
 }
 
 /**
- * Default pinned location: Sonarpur, Kolkata
+ * Default pinned location: Greenfield City, Sonarpur, Kolkata (~1.2 km from Mill)
  */
-export const DEFAULT_LOCATION = PRESET_LOCALITIES[0] || {
-  id: "sonarpur_kolkata",
-  name: "Sonarpur, Kolkata",
-  hindiName: "सोनारपुर, कोलकाता",
-  area: "Station Road, Sonarpur",
+export const DEFAULT_LOCATION = {
+  id: "sonarpur_greenfield",
+  name: "Greenfield City, Sonarpur",
+  hindiName: "ग्रीनफील्ड सिटी, सोनारपुर",
+  area: "Greenfield City, Sonarpur",
   city: "Kolkata",
   pincode: "700150",
-  lat: 22.4385,
-  lng: 88.4022,
+  lat: 22.4435,
+  lng: 88.4128,
 };
 
 /**

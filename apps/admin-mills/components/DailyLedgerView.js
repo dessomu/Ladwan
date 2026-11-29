@@ -16,8 +16,11 @@ export default function DailyLedgerView({
   t,
 }) {
   const completedOrders = orders.filter((o) => o.status === "delivered");
-  const onlineOrders = orders.filter((o) => o.isPaid);
-  const codOrders = orders.filter((o) => !o.isPaid && o.status !== "cancelled");
+  const isOnline = (o) =>
+    o.paymentMethod === "upi" ||
+    (typeof o.paymentMethod === "string" && o.paymentMethod.toLowerCase().includes("upi"));
+  const onlineOrders = orders.filter((o) => isOnline(o) && (o.isPaid || o.status === "delivered"));
+  const codOrders = orders.filter((o) => !isOnline(o) && o.status !== "cancelled");
 
   const onlineRevenue = onlineOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
   const codRevenue = codOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
@@ -116,6 +119,7 @@ export default function DailyLedgerView({
                 </div>
                 <p className="text-stone-400 text-[11px] mt-0.5">
                   {ord.items
+                    .filter((i) => !i.isUnavailableItem && Number(i.quantity) !== 0)
                     .map((i) => `${formatOrderItemName(i, lang, products)} (${i.weight})`)
                     .join(", ")}
                 </p>
