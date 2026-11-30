@@ -91,8 +91,8 @@ export const DEFAULT_AGENT = {
  */
 export function getSharedBridgeData() {
   try {
-    if (fs.existsSync(RESOLVED_PATH)) {
-      const raw = fs.readFileSync(RESOLVED_PATH, "utf8");
+    if (fs.existsSync(/*turbopackIgnore: true*/ RESOLVED_PATH)) {
+      const raw = fs.readFileSync(/*turbopackIgnore: true*/ RESOLVED_PATH, "utf8");
       const data = JSON.parse(raw);
       return {
         orders: Array.isArray(data.orders) ? data.orders : [],
@@ -126,8 +126,8 @@ export function getSharedBridgeData() {
 export function writeSharedBridgeData(data) {
   try {
     const dir = path.dirname(RESOLVED_PATH);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+      fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
     }
     const payload = JSON.stringify(
       {

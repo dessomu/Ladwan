@@ -47,7 +47,7 @@ function getRiderTelemetryHealth(order, currentMs) {
   const lt = order.liveTracking || {};
   const lastPingStr = lt.updatedAt || order.dispatchedAt;
   const lastPingMs = lastPingStr ? new Date(lastPingStr).getTime() : 0;
-  const secondsSilent = lastPingMs > 0 ? Math.max(0, Math.floor((currentMs - lastPingMs) / 1000)) : 0;
+  const secondsSilent = (lastPingMs > 0 && currentMs > 0) ? Math.max(0, Math.floor((currentMs - lastPingMs) / 1000)) : 0;
   const minutesSilent = Math.floor(secondsSilent / 60);
 
   const isSignalLost = secondsSilent >= 90;
@@ -87,7 +87,7 @@ export default function LiveOrdersView({
   const [deliveryNote, setDeliveryNote] = useState("");
   const [isSubmittingDelivery, setIsSubmittingDelivery] = useState(false);
   const [confirmReassignId, setConfirmReassignId] = useState(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(0);
 
   // Partial Fulfillment Modal State
   const [partialModalOrder, setPartialModalOrder] = useState(null);
@@ -101,10 +101,13 @@ export default function LiveOrdersView({
 
   // Tick every 15s so rider GPS staleness/dead-battery alerts update live
   useEffect(() => {
-    const id = setInterval(() => {
-      setNowMs(Date.now());
-    }, 15000);
-    return () => clearInterval(id);
+    const updateTime = () => setNowMs(Date.now());
+    const tId = setTimeout(updateTime, 0);
+    const id = setInterval(updateTime, 15000);
+    return () => {
+      clearTimeout(tId);
+      clearInterval(id);
+    };
   }, []);
 
   const handleOpenPartialModal = (order) => {
