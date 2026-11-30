@@ -55,13 +55,20 @@ export default function RiderAuthView({ store }) {
   // Strict Demo Sandbox PIN gate (only available when Firebase is not configured)
   const [showDemoPinGate, setShowDemoPinGate] = useState(false);
   const [demoPin, setDemoPin] = useState("");
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const demoLockout = getPinLockoutState(demoPinAttempts || {}, nowMs);
+  const [nowMs, setNowMs] = useState(0);
+  const demoLockout = getPinLockoutState(demoPinAttempts || {}, nowMs || 0);
 
   useEffect(() => {
-    if (!demoLockout.isLocked) return;
-    const id = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(id);
+    const updateTime = () => setNowMs(Date.now());
+    const tId = setTimeout(updateTime, 0);
+    let id = null;
+    if (demoLockout.isLocked) {
+      id = setInterval(updateTime, 1000);
+    }
+    return () => {
+      clearTimeout(tId);
+      if (id) clearInterval(id);
+    };
   }, [demoLockout.isLocked]);
 
   const isHindi = lang === "hi";

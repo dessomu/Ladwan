@@ -111,18 +111,23 @@ export default function ActiveDeliveryView({ store, onDelivered, onBack }) {
   const [showRtoConfirmModal, setShowRtoConfirmModal] = useState(false);
   const [rtoReturnNote, setRtoReturnNote] = useState("");
   const [isConfirmingReturn, setIsConfirmingReturn] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(0);
 
   const isWaitingAtDoor = activeOrder?.deliveryAttempt?.status === "waiting_at_door";
   const isReturningToMill = activeOrder?.status === "returning_to_mill";
 
   // Live tick for doorstep waiting timer
   useEffect(() => {
-    if (!isWaitingAtDoor) return;
-    const id = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(id);
+    const updateTime = () => setNowMs(Date.now());
+    const tId = setTimeout(updateTime, 0);
+    let id = null;
+    if (isWaitingAtDoor) {
+      id = setInterval(updateTime, 1000);
+    }
+    return () => {
+      clearTimeout(tId);
+      if (id) clearInterval(id);
+    };
   }, [isWaitingAtDoor]);
 
   // Live GPS Tracking & Broadcasting Engine (only while outbound)
@@ -182,7 +187,7 @@ export default function ActiveDeliveryView({ store, onDelivered, onBack }) {
   const waitStartedMs = activeOrder.deliveryAttempt?.startedAt
     ? new Date(activeOrder.deliveryAttempt.startedAt).getTime()
     : nowMs;
-  const waitElapsedSeconds = Math.max(0, Math.floor((nowMs - waitStartedMs) / 1000));
+  const waitElapsedSeconds = (nowMs > 0 && waitStartedMs > 0) ? Math.max(0, Math.floor((nowMs - waitStartedMs) / 1000)) : 0;
   const waitMins = String(Math.floor(waitElapsedSeconds / 60)).padStart(2, "0");
   const waitSecs = String(waitElapsedSeconds % 60).padStart(2, "0");
 

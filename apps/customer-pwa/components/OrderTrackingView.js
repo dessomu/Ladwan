@@ -53,13 +53,16 @@ export default function OrderTrackingView({
   const [cancelReason, setCancelReason] = useState("");
   const [showCancelPrompt, setShowCancelPrompt] = useState(false);
   const [cancelError, setCancelError] = useState("");
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(0);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setNowMs(Date.now());
-    }, 15000);
-    return () => clearInterval(id);
+    const updateTime = () => setNowMs(Date.now());
+    const tId = setTimeout(updateTime, 0);
+    const id = setInterval(updateTime, 15000);
+    return () => {
+      clearTimeout(tId);
+      clearInterval(id);
+    };
   }, []);
 
   if (!isOpen || !order) return null;
@@ -77,7 +80,7 @@ export default function OrderTrackingView({
   // Check if rider GPS telemetry has gone stale/offline in transit (e.g., dead phone battery)
   const lastPingStr = order.liveTracking?.updatedAt || order.dispatchedAt;
   const lastPingMs = lastPingStr ? new Date(lastPingStr).getTime() : 0;
-  const secondsSilent = lastPingMs > 0 ? Math.max(0, Math.floor((nowMs - lastPingMs) / 1000)) : 0;
+  const secondsSilent = (lastPingMs > 0 && nowMs > 0) ? Math.max(0, Math.floor((nowMs - lastPingMs) / 1000)) : 0;
   const isRiderSignalLost =
     !isCancelled &&
     !isDelivered &&

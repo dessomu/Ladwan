@@ -52,15 +52,20 @@ export default function RiderPinGate({ store }) {
   const [resetNewPin, setResetNewPin] = useState("");
   const [resetConfirmPin, setResetConfirmPin] = useState("");
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  const lockout = getPinLockoutState(currentPinAttempts || {}, nowMs);
+  const [nowMs, setNowMs] = useState(0);
+  const lockout = getPinLockoutState(currentPinAttempts || {}, nowMs || 0);
 
   useEffect(() => {
-    if (!lockout.isLocked) return;
-    const id = setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(id);
+    const updateTime = () => setNowMs(Date.now());
+    const tId = setTimeout(updateTime, 0);
+    let id = null;
+    if (lockout.isLocked) {
+      id = setInterval(updateTime, 1000);
+    }
+    return () => {
+      clearTimeout(tId);
+      if (id) clearInterval(id);
+    };
   }, [lockout.isLocked]);
 
   const handleDigitTap = (digit) => {
