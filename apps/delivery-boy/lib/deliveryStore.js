@@ -77,17 +77,18 @@ function setSessionJson(key, val) {
   } catch {}
 }
 
-// ── Default agent profile (Sonarpur Delivery Hub ~0.3 km from mill) ───────────
+// ── Default agent profile (clean empty state before login) ───────────────────
 const DEFAULT_AGENT = {
-  id: "usr_deliv_sonarpur_01",
-  name: "राजू डिलीवरी",
-  englishName: "Raju Delivery",
-  phone: "+91 98000 11111",
+  id: "",
+  name: "",
+  englishName: "",
+  phone: "",
+  vehicleNumber: "",
   role: "delivery-boy",
   isOnline: true,
   currentLat: 22.4395,
   currentLng: 88.4050,
-  operationalArea: "Sonarpur Hub",
+  operationalArea: "",
   operationalRadiusKm: 8,
 };
 
@@ -181,7 +182,7 @@ export function useDeliveryStore() {
                 u.displayName ||
                 (sameLocalRider ? prev.englishName : DEFAULT_AGENT.englishName),
               phone: u.phoneNumber || u.phone || (sameLocalRider ? prev.phone : ""),
-              vehicleNumber: u.vehicleNumber || (sameLocalRider ? prev.vehicleNumber : "WB-02-AB-1234"),
+              vehicleNumber: u.vehicleNumber || (sameLocalRider ? prev.vehicleNumber : ""),
               vehicleType: u.vehicleType || (sameLocalRider ? prev.vehicleType : "scooter"),
               role: "delivery-boy",
               email: u.email || "",
@@ -441,94 +442,15 @@ export function useDeliveryStore() {
     return res;
   }, [lang, persistPinUnlock]);
 
-  const loginDemoRider = useCallback(async (enteredPin = "") => {
-    if (isFirebaseConfigured) {
-      return {
-        success: false,
-        error:
-          lang === "hi"
-            ? "लाइव फायरबेस मोड में 1-टैप डेमो लॉगिन बंद है। कृपया राइडर ईमेल और पिन से साइन इन करें।"
-            : "Demo login bypass is disabled in live Firebase mode. Sign in with valid rider credentials.",
-      };
-    }
-
-    const attemptKey = DEFAULT_AGENT.id;
-    const persistedAttempts = getStoredJson(STORAGE_KEYS.PIN_ATTEMPTS, {})?.[attemptKey] || {};
-    const now = Date.now();
-    const lockStatus = getPinLockoutState(persistedAttempts, now);
-
-    if (lockStatus.isLocked) {
-      return {
-        success: false,
-        locked: true,
-        remainingSeconds: lockStatus.remainingSeconds,
-        error:
-          lang === "hi"
-            ? `कई बार गलत पिन डालने के कारण लॉक है। ${lockStatus.remainingSeconds} सेकंड बाद पुनः प्रयास करें।`
-            : `Locked due to repeated failed PIN attempts. Retry in ${lockStatus.remainingSeconds}s.`,
-      };
-    }
-
-    const savedAgent = getStoredJson(STORAGE_KEYS.AGENT_PROFILE, null);
-    const savedDemoRegistryPin = getDemoRiderSavedPinRecord();
-    const hasCustomDemoPin =
-      savedAgent &&
-      savedAgent.id === DEFAULT_AGENT.id &&
-      savedAgent.pinHash &&
-      savedAgent.pinSalt;
-
-    const targetPinRecord = hasCustomDemoPin
-      ? {
-          hash: savedAgent.pinHash,
-          salt: savedAgent.pinSalt,
-          algo: savedAgent.pinAlgo || "sha256-1024",
-          updatedAt: savedAgent.pinUpdatedAt || null,
-        }
-      : savedDemoRegistryPin || getDemoRiderDefaultPinRecord();
-
-    if (!verifyPinAgainstRecord(enteredPin, targetPinRecord)) {
-      const nextAttemptState = registerFailedPinAttempt(persistedAttempts, now);
-      updateAttemptRecordForKey(attemptKey, nextAttemptState);
-      const nextLock = getPinLockoutState(nextAttemptState, now);
-      return {
-        success: false,
-        locked: nextLock.isLocked,
-        attemptsLeft: nextLock.attemptsLeft,
-        remainingSeconds: nextLock.remainingSeconds,
-        error: nextLock.isLocked
-          ? lang === "hi"
-            ? `5 गलत पिन प्रयास! सुरक्षा के लिए ${Math.ceil(nextLock.remainingSeconds / 60)} मिनट के लिए लॉक किया गया।`
-            : `5 wrong PIN attempts! Locked for ${Math.ceil(nextLock.remainingSeconds / 60)} min for security.`
-          : lang === "hi"
-            ? `गलत डेमो पिन। ${nextLock.attemptsLeft} प्रयास शेष हैं।`
-            : `Invalid demo PIN. ${nextLock.attemptsLeft} attempts remaining.`,
-      };
-    }
-
-    updateAttemptRecordForKey(attemptKey, resetPinAttemptsState());
-
-    const demo = {
-      ...DEFAULT_AGENT,
-      ...(hasCustomDemoPin ? savedAgent : {}),
-      uid: DEFAULT_AGENT.id,
-      id: DEFAULT_AGENT.id,
-      isDemoLoggedIn: true,
-      email: DEMO_RIDER_EMAIL,
-      pinHash: targetPinRecord.hash,
-      pinSalt: targetPinRecord.salt,
-      pinAlgo: targetPinRecord.algo || "sha256-1024",
-      riderPinHash: targetPinRecord.hash,
-      riderPinSalt: targetPinRecord.salt,
-      riderPinAlgo: targetPinRecord.algo || "sha256-1024",
-      pinUpdatedAt: targetPinRecord.updatedAt || new Date().toISOString(),
-      hasSecurityPin: true,
+  const loginDemoRider = useCallback(async () => {
+    return {
+      success: false,
+      error:
+        lang === "hi"
+          ? "डेमो लॉगिन बंद है। कृपया राइडर ईमेल और पिन से साइन इन करें।"
+          : "Demo login is disabled. Sign in with valid rider credentials.",
     };
-    setCurrentUser(demo);
-    setAgentProfile(demo);
-    setStoredJson(STORAGE_KEYS.AGENT_PROFILE, demo);
-    persistPinUnlock(demo.uid, targetPinRecord.hash);
-    return { success: true, user: demo };
-  }, [lang, persistPinUnlock, updateAttemptRecordForKey]);
+  }, [lang]);
 
   const verifyRiderPin = useCallback((candidatePin) => {
     if (!currentUserId || !activePinRecord) {

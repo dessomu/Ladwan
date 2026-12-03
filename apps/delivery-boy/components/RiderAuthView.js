@@ -12,7 +12,6 @@ import {
   Phone,
   AlertCircle,
   ArrowRight,
-  Sparkles,
   MapPin,
   Crosshair,
   KeyRound,
@@ -20,14 +19,10 @@ import {
   EyeOff,
 } from "lucide-react";
 import { validateIndianMobile } from "@ladwan/database/schemas";
-import {
-  validateRiderPin,
-  getPinLockoutState,
-  DEMO_RIDER_TEST_PIN,
-} from "@ladwan/database/pinAuth";
+import { validateRiderPin } from "@ladwan/database/pinAuth";
 
 export default function RiderAuthView({ store }) {
-  const { lang, toggleLang, loginRider, registerRider, loginDemoRider, isFirebase, demoPinAttempts } = store;
+  const { lang, toggleLang, loginRider, registerRider } = store;
 
   const [mode, setMode] = useState("login"); // "login" | "register"
   const [submitting, setSubmitting] = useState(false);
@@ -47,29 +42,10 @@ export default function RiderAuthView({ store }) {
   const [showPin, setShowPin] = useState(false);
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [vehicleType, setVehicleType] = useState("scooter");
-  const [hubArea, setHubArea] = useState("Sonarpur Hub");
+  const [hubArea, setHubArea] = useState("");
   const [hubLat, setHubLat] = useState("22.4395");
   const [hubLng, setHubLng] = useState("88.4050");
   const [detectingGps, setDetectingGps] = useState(false);
-
-  // Strict Demo Sandbox PIN gate (only available when Firebase is not configured)
-  const [showDemoPinGate, setShowDemoPinGate] = useState(false);
-  const [demoPin, setDemoPin] = useState("");
-  const [nowMs, setNowMs] = useState(0);
-  const demoLockout = getPinLockoutState(demoPinAttempts || {}, nowMs || 0);
-
-  useEffect(() => {
-    const updateTime = () => setNowMs(Date.now());
-    const tId = setTimeout(updateTime, 0);
-    let id = null;
-    if (demoLockout.isLocked) {
-      id = setInterval(updateTime, 1000);
-    }
-    return () => {
-      clearTimeout(tId);
-      if (id) clearInterval(id);
-    };
-  }, [demoLockout.isLocked]);
 
   const isHindi = lang === "hi";
 
@@ -177,9 +153,9 @@ export default function RiderAuthView({ store }) {
         email: email.trim().toLowerCase(),
         password: password.trim(),
         pin: pinCheck.normalized,
-        vehicleNumber: vehicleNumber.trim().toUpperCase().replace(/[<>]/g, "") || "WB-02-AB-1234",
+        vehicleNumber: vehicleNumber.trim().toUpperCase().replace(/[<>]/g, ""),
         vehicleType,
-        operationalArea: hubArea.trim().replace(/[<>]/g, "") || "Sonarpur Hub",
+        operationalArea: hubArea.trim().replace(/[<>]/g, ""),
         operationalRadiusKm: 8,
         hubLocation: { lat: validLat, lng: validLng },
       });
@@ -189,29 +165,6 @@ export default function RiderAuthView({ store }) {
       }
     } catch (err) {
       setErrorMsg(err.message || (isHindi ? "त्रुटि हुई।" : "An error occurred."));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDemoPinSubmit = async (e) => {
-    e.preventDefault();
-    setErrorMsg("");
-    if (isFirebase) {
-      setErrorMsg(
-        isHindi
-          ? "लाइव फायरबेस मोड में डेमो लॉगिन अनुमति नहीं है।"
-          : "Demo mode is disabled in live Firebase mode."
-      );
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await loginDemoRider(demoPin);
-      if (!res?.success) {
-        setDemoPin("");
-        setErrorMsg(res?.error || (isHindi ? "गलत डेमो पिन।" : "Invalid Demo PIN."));
-      }
     } finally {
       setSubmitting(false);
     }
@@ -537,97 +490,6 @@ export default function RiderAuthView({ store }) {
             </button>
           </form>
         )}
-
-        {/* Sandbox Demo Section — strictly hidden when live Firebase is configured */}
-        {!isFirebase ? (
-          <>
-            <div className="relative my-5">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-800" />
-              </div>
-              <div className="relative flex justify-center text-[10px] uppercase font-bold text-slate-500">
-                <span className="bg-slate-900 px-3 tracking-wider">{isHindi ? "या स्थानीय परीक्षण सैंडबॉक्स" : "or local test sandbox"}</span>
-              </div>
-            </div>
-
-            {!showDemoPinGate ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDemoPinGate(true);
-                  setErrorMsg("");
-                }}
-                disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700/60 font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>{isHindi ? "डेमो राइडर सैंडबॉक्स (पिन लॉक सहित)" : "Demo Rider Sandbox (PIN Protected)"}</span>
-              </button>
-            ) : (
-              <form onSubmit={handleDemoPinSubmit} className="p-3.5 rounded-2xl bg-slate-950/90 border border-amber-500/30 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>{isHindi ? "डेमो सैंडबॉक्स पिन दर्ज करें" : "Enter Demo Sandbox PIN"}</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[10px] font-mono text-amber-300">
-                    PIN: {DEMO_RIDER_TEST_PIN}
-                  </span>
-                </div>
-
-                {demoLockout.isLocked && (
-                  <p className="text-[11px] font-bold text-red-400">
-                    {isHindi
-                      ? `लॉक सक्रिय: ${demoLockout.remainingSeconds} सेकंड शेष`
-                      : `Locked for security: ${demoLockout.remainingSeconds}s left`}
-                  </p>
-                )}
-
-                <div className="flex gap-2">
-                  <input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={6}
-                    disabled={demoLockout.isLocked || submitting}
-                    value={demoPin}
-                    onChange={(e) => setDemoPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="••••"
-                    className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-sm font-mono text-center text-white focus:outline-none focus:border-amber-500 disabled:opacity-40"
-                  />
-                  <button
-                    type="submit"
-                    disabled={demoLockout.isLocked || submitting || demoPin.length < 4}
-                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs disabled:opacity-40"
-                  >
-                    {isHindi ? "प्रवेश" : "Unlock"}
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowDemoPinGate(false)}
-                  className="text-[10px] text-slate-500 hover:text-slate-300"
-                >
-                  {isHindi ? "बंद करें" : "Cancel"}
-                </button>
-              </form>
-            )}
-          </>
-        ) : (
-          <div className="mt-4 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[10px] text-emerald-300 font-semibold text-center">
-            {isHindi
-              ? "लाइव सुरक्षा मोड सक्रिय: सत्यापित राइडर खाता और सुरक्षा पिन अनिवार्य है।"
-              : "Live Security Mode: Authenticated rider credentials & PIN gate enforced."}
-          </div>
-        )}
-      </div>
-
-      {/* Role Notice */}
-      <div className="mt-4 text-center">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-[11px] font-bold text-blue-400">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>{isHindi ? "भूमिका: delivery-boy (Role in Firestore)" : "Role: delivery-boy in Firestore"}</span>
-        </span>
       </div>
     </div>
   );

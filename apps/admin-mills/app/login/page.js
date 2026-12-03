@@ -20,8 +20,6 @@ import {
   Gauge,
   Languages,
   AlertCircle,
-  Sparkles,
-  ChevronRight,
   Check,
   Crosshair,
 } from "lucide-react";
@@ -32,10 +30,7 @@ export default function LoginPage() {
     user,
     loading: authLoading,
     error: authError,
-    isFirebaseConfigured,
-    DEMO_USERS,
     loginWithEmail,
-    loginWithDemo,
     registerMillOwner,
     clearError,
   } = useAuth();
@@ -124,20 +119,6 @@ export default function LoginPage() {
       router.push("/");
     } else {
       setLocalError(res.error || (lang === "hi" ? "लॉगिन विफल रहा" : "Login failed"));
-    }
-  };
-
-  const handleDemoLogin = async (demoKey) => {
-    setLocalError("");
-    clearError();
-    setSubmitting(true);
-    const res = await loginWithDemo(demoKey);
-    setSubmitting(false);
-
-    if (res.success) {
-      router.push("/");
-    } else {
-      setLocalError(res.error || "Demo login failed");
     }
   };
 
@@ -287,19 +268,6 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Mode Indicator Banner */}
-          <div className="mb-5 p-2.5 rounded-xl bg-stone-950/70 border border-stone-800 text-[11px] flex items-center justify-between text-stone-300">
-            <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${isFirebaseConfigured ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
-              <span className="font-medium text-stone-300">
-                {isFirebaseConfigured ? t.liveFirebase : t.demoStoreActive}
-              </span>
-            </div>
-            <span className="text-[10px] text-stone-400 font-mono">
-              {isFirebaseConfigured ? "Firebase Auth" : "Local Reactive Store"}
-            </span>
-          </div>
-
           {/* Navigation Tabs (Login vs Register) */}
           <div className="flex p-1 bg-stone-950 rounded-2xl border border-stone-800 mb-6">
             <button
@@ -393,68 +361,6 @@ export default function LoginPage() {
                   )}
                 </button>
               </form>
-
-              {/* 1-Click Instant Demo Login Option (only shown when Firebase is not configured) */}
-              {!isFirebaseConfigured ? (
-                <div className="mt-6 pt-5 border-t border-stone-800">
-                  <div className="flex items-center gap-1.5 text-xs text-amber-400 font-semibold mb-3">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{t.orDemoLogin}</span>
-                  </div>
-
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => handleDemoLogin("mill_owner_1")}
-                      className="w-full p-3 rounded-xl bg-stone-950 hover:bg-stone-800/80 border border-amber-500/20 hover:border-amber-500/40 text-left transition-all group flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                          <Store className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-stone-200 group-hover:text-amber-300">
-                            {t.demoShreeRam}
-                          </div>
-                          <div className="text-[10px] text-stone-500">
-                            Sector 14, Gurugram • 120 kg/hr Stone Mill
-                          </div>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-stone-500 group-hover:text-amber-400 transition-transform group-hover:translate-x-0.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => handleDemoLogin("mill_owner_2")}
-                      className="w-full p-3 rounded-xl bg-stone-950 hover:bg-stone-800/80 border border-stone-800 hover:border-amber-500/30 text-left transition-all group flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-stone-800 border border-stone-700 flex items-center justify-center text-stone-300">
-                          <Store className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-stone-200 group-hover:text-amber-300">
-                            {t.demoKrishna}
-                          </div>
-                          <div className="text-[10px] text-stone-500">
-                            Old Railway Road • Emery & Stone Grinders
-                          </div>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-stone-500 group-hover:text-amber-400 transition-transform group-hover:translate-x-0.5" />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300 font-semibold text-center">
-                  {lang === "hi"
-                    ? "लाइव सुरक्षा मोड सक्रिय: कृपया पंजीकृत चक्की एडमिन ईमेल और पासवर्ड से लॉगिन करें।"
-                    : "Live Security Mode: Please sign in with verified Mill Admin credentials."}
-                </div>
-              )}
             </div>
           )}
 

@@ -10,7 +10,6 @@ import {
   Flame,
   Package,
   Bike,
-  Sparkles,
   ArrowRight,
   FileText,
   Banknote,
@@ -527,14 +526,6 @@ export default function LiveOrdersView({
             </button>
           ))}
         </div>
-
-        <button
-          onClick={onSimulateOrder}
-          className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-stone-950 font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-md shadow-amber-900/30 self-stretch sm:self-auto"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>{t.simulateOrder}</span>
-        </button>
       </div>
 
       {/* Orders List */}
@@ -1293,7 +1284,7 @@ export default function LiveOrdersView({
                             deliveryPartnerType: "mill_self",
                             deliveryBoyId: order.millId ? `mill_self_${order.millId}` : "mill_self",
                             deliveryBoyName: lang === "hi" ? "चक्की स्वयं डिलीवरी" : "Mill Self-Delivery",
-                            deliveryBoyPhone: order.deliveryBoyPhone || "+91 98000 00000",
+                            deliveryBoyPhone: order.deliveryBoyPhone || order.millPhone || "",
                           })
                         }
                         className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-600 to-sky-700 hover:from-sky-500 hover:to-sky-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all"

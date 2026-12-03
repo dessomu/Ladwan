@@ -26,21 +26,8 @@ export const AUTH_STORAGE_KEY = "ladwan_auth_session_v1";
 export const AUTH_EVENT = "ladwan:auth-changed";
 const DEMO_RIDER_REGISTRY_KEY = "ladwan_demo_riders_v1";
 
-// ── Real / Primary Mill Owner Account in Firestore ───────────────────────────
-export const DEMO_USERS = {
-  mill_owner_1: {
-    uid: "tlP6RYfzBsfjaIaVoTLI9ZOdmsa2",
-    email: "somnathbaidya82@gmail.com",
-    displayName: "Hemu",
-    englishDisplayName: "Hemu",
-    phoneNumber: "+91 89181 19210",
-    role: ROLES.MILL_OWNER,
-    millId: "mill_mv99nb48",
-    millName: "लाडवां शुद्ध आटा चक्की",
-    millEnglishName: "Ladwan Fresh Atta Chakki",
-    status: "active",
-  },
-};
+// ── Demo user presets removed for production launch ──────────────────────────
+export const DEMO_USERS = {};
 
 // ── Helper: Persist demo session in localStorage ──────────────────────────────
 function persistDemoSession(user) {
@@ -94,10 +81,10 @@ export function subscribeToAuthState(onUser) {
     return unsubFirebase;
   }
 
-  // Demo mode: read current session and listen for changes
-  const session = getDemoSession() || DEMO_USERS.mill_owner_1;
-  onUser(session);
-  const handler = (e) => onUser(e.detail || DEMO_USERS.mill_owner_1);
+  // Local fallback mode: read current session without auto-signing into a demo account
+  const session = getDemoSession();
+  onUser(session || null);
+  const handler = (e) => onUser(e.detail || null);
   window.addEventListener(AUTH_EVENT, handler);
   return () => window.removeEventListener(AUTH_EVENT, handler);
 }
@@ -145,24 +132,10 @@ export async function loginWithEmail(email, password, seedProducts = []) {
     }
   }
 
-  // Demo mode: accept any email, map to a preset if it matches
-  await new Promise((r) => setTimeout(r, 350));
-  const presetKey = Object.keys(DEMO_USERS).find(
-    (k) => DEMO_USERS[k].email.toLowerCase() === email.trim().toLowerCase()
-  );
-  const demoUser = presetKey ? DEMO_USERS[presetKey] : {
-    uid: "usr_" + Math.random().toString(36).substring(2, 8),
-    email: email.trim(),
-    displayName: email.split("@")[0],
-    role: ROLES.MILL_OWNER,
-    millId: DEMO_MILL_IDS.SHREE_RAM,
-    millName: "श्री राम शुद्ध आटा चक्की",
-    millEnglishName: "Shree Ram Shuddh Atta Chakki",
-    status: "active",
+  return {
+    success: false,
+    error: "फायरबेस प्रमाणीकरण कॉन्फ़िगर नहीं है। कृपया वैध ईमेल व पासवर्ड का उपयोग करें। (Firebase Auth is not configured.)",
   };
-
-  persistDemoSession(demoUser);
-  return { success: true, user: demoUser };
 }
 
 // ── Register New Mill Owner ────────────────────────────────────────────────────
@@ -204,7 +177,7 @@ export async function registerMillOwner(data) {
     address: address || "मेन मार्केट",
     area: area || city || "Station Road",
     city: city || "Kolkata",
-    phone: phone || "+91 98000 00000",
+    phone: phone || "",
     ownerName,
     isOpen: true,
     acceptingOrders: true,
@@ -278,15 +251,10 @@ export async function loginWithDemo(demoKey = "mill_owner_1") {
         "लाइव फायरबेस मोड में 1-क्लिक डेमो लॉगिन बंद है। कृपया अपने पंजीकृत चक्की ईमेल और पासवर्ड से लॉगिन करें। (1-Click Demo Login is disabled in live Firebase mode. Sign in with verified Mill Admin credentials.)",
     };
   }
-  await new Promise((r) => setTimeout(r, 200));
-  const demoUser = DEMO_USERS[demoKey] || DEMO_USERS.mill_owner_1;
-  persistDemoSession(demoUser);
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("ladwan:admin-store-updated", { detail: { reset: true } }));
-  }
-
-  return { success: true, user: demoUser };
+  return {
+    success: false,
+    error: "डेमो लॉगिन बंद है। कृपया वैध ईमेल और पासवर्ड से लॉगिन करें। (Demo login is disabled.)",
+  };
 }
 
 // ── Register New Customer ──────────────────────────────────────────────────────
@@ -524,23 +492,6 @@ export function updateDemoRiderRecord(emailOrUid, patch = {}) {
       );
 
   if (!matchedKey) {
-    if (key === DEMO_RIDER_EMAIL || emailOrUid === "usr_deliv_sonarpur_01") {
-      registry[DEMO_RIDER_EMAIL] = {
-        uid: "usr_deliv_sonarpur_01",
-        email: DEMO_RIDER_EMAIL,
-        displayName: "राजू डिलीवरी",
-        englishDisplayName: "Raju Delivery",
-        phoneNumber: "+91 98000 11111",
-        role: ROLES.DELIVERY_BOY,
-        vehicleNumber: "WB-02-AB-1234",
-        vehicleType: "scooter",
-        status: "active",
-        ...patch,
-        updatedAt: new Date().toISOString(),
-      };
-      saveDemoRidersRegistry(registry);
-      return true;
-    }
     return false;
   }
   registry[matchedKey] = {
@@ -591,10 +542,10 @@ export async function registerDeliveryPartnerUser(data) {
         status: "active",
         isOnline: true,
         vehicleType: vehicleType || "scooter",
-        vehicleNumber: vehicleNumber || "WB-02-AB-1234",
+        vehicleNumber: vehicleNumber || "",
         currentLocation: riderCoords,
         hubLocation: riderCoords,
-        operationalArea: operationalArea || "Sonarpur Hub",
+        operationalArea: operationalArea || "",
         operationalRadiusKm: operationalRadiusKm || 8,
         ...(hasSecurityPin
           ? {
@@ -742,65 +693,22 @@ export async function loginWithRole(email, password, expectedRole = null) {
     }
 
     if (normalizedEmail === DEMO_RIDER_EMAIL) {
-      if (password !== "ladwan123") {
-        return {
-          success: false,
-          error: "गलत पासवर्ड। डेमो राइडर के लिए पासवर्ड 'ladwan123' है या डेमो पिन गेट का उपयोग करें। (Invalid password for demo rider. Use 'ladwan123' or Demo PIN Sandbox.)",
-        };
-      }
-      const defaultPin = getDemoRiderDefaultPinRecord();
-      const demoRider = {
-        uid: "usr_deliv_sonarpur_01",
-        email: DEMO_RIDER_EMAIL,
-        displayName: "राजू डिलीवरी",
-        englishDisplayName: "Raju Delivery",
-        phoneNumber: "+91 98000 11111",
-        role: ROLES.DELIVERY_BOY,
-        vehicleNumber: "WB-02-AB-1234",
-        vehicleType: "scooter",
-        status: "active",
-        riderPinHash: defaultPin.hash,
-        riderPinSalt: defaultPin.salt,
-        riderPinAlgo: defaultPin.algo,
-        hasSecurityPin: true,
+      return {
+        success: false,
+        error: "डेमो राइडर लॉगिन बंद है। कृपया पंजीकृत राइडर खाते से साइन इन करें। (Demo rider login is disabled.)",
       };
-      persistDemoSession(demoRider);
-      return { success: true, user: demoRider };
     }
 
     return {
       success: false,
-      error: "इस ईमेल से कोई पंजीकृत राइडर खाता नहीं मिला। कृपया पहले पंजीकरण करें या स्थानीय डेमो सैंडबॉक्स पिन से प्रवेश करें। (No rider account found for this email. Please register first or use Demo Rider Sandbox.)",
+      error: "फायरबेस प्रमाणीकरण कॉन्फ़िगर नहीं है। कृपया पंजीकृत खाते से लॉगिन करें। (Authentication service not configured.)",
     };
   }
 
-  const presetKey = Object.keys(DEMO_USERS).find(
-    (k) => DEMO_USERS[k].email.toLowerCase() === normalizedEmail
-  );
-  const demoUser = presetKey ? DEMO_USERS[presetKey] : {
-    uid: "usr_" + Math.random().toString(36).substring(2, 8),
-    email: email.trim(),
-    displayName: email.split("@")[0],
-    role: expectedRole || ROLES.MILL_OWNER,
-    millId: DEMO_MILL_IDS.SHREE_RAM,
-    millName: "श्री राम शुद्ध आटा चक्की",
-    millEnglishName: "Shree Ram Shuddh Atta Chakki",
-    status: "active",
+  return {
+    success: false,
+    error: "फायरबेस प्रमाणीकरण कॉन्फ़िगर नहीं है। कृपया पंजीकृत खाते से लॉगिन करें। (Authentication service not configured.)",
   };
-
-  if (expectedRole) {
-    const userRole = demoUser.role === "mill_owner" ? ROLES.ADMIN : demoUser.role;
-    const targetRole = expectedRole === "mill_owner" ? ROLES.ADMIN : expectedRole;
-    if (userRole !== targetRole) {
-      return {
-        success: false,
-        error: `पहुंच अस्वीकृत: यह खाता '${userRole}' का है। कृपया '${targetRole}' खाते से लॉगिन करें।`,
-      };
-    }
-  }
-
-  persistDemoSession(demoUser);
-  return { success: true, user: demoUser };
 }
 
 // ── Sign Out ──────────────────────────────────────────────────────────────────

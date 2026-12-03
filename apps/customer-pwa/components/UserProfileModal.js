@@ -49,13 +49,9 @@ export default function UserProfileModal({
   const [authError, setAuthError] = useState("");
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  const isDefaultName =
-    !userProfile?.name ||
-    userProfile?.name === "सोमनाथ बैद्य" ||
-    userProfile?.name === "Somnath Baidya";
-  const initialDisplayName = isDefaultName
-    ? (lang === "hi" ? "सोमनाथ बैद्य" : "Somnath Baidya")
-    : (lang === "hi" ? userProfile?.name : (userProfile?.englishName || userProfile?.name));
+  const initialDisplayName = lang === "hi"
+    ? (userProfile?.name || "")
+    : (userProfile?.englishName || userProfile?.name || "");
 
   const [formData, setFormData] = useState({
     name: initialDisplayName || "",
@@ -70,13 +66,9 @@ export default function UserProfileModal({
 
   useEffect(() => {
     if (userProfile) {
-      const isDefault =
-        !userProfile.name ||
-        userProfile.name === "सोमनाथ बैद्य" ||
-        userProfile.name === "Somnath Baidya";
-      const displayName = isDefault
-        ? (lang === "hi" ? "सोमनाथ बैद्य" : "Somnath Baidya")
-        : (lang === "hi" ? userProfile.name : (userProfile.englishName || userProfile.name));
+      const displayName = lang === "hi"
+        ? (userProfile.name || "")
+        : (userProfile.englishName || userProfile.name || "");
 
       queueMicrotask(() => {
         setFormData({
@@ -84,16 +76,16 @@ export default function UserProfileModal({
           phone: userProfile.phone || "",
           houseFlat:
             lang === "hi"
-              ? (userProfile.houseFlat || "फ्लैट 3B, शांति निकेतन")
-              : (userProfile.englishHouseFlat || "Flat 3B, Shanti Niketan"),
+              ? (userProfile.houseFlat || "")
+              : (userProfile.englishHouseFlat || userProfile.houseFlat || ""),
           streetArea:
             lang === "hi"
-              ? (userProfile.streetArea || "स्टेशन रोड, सोनारपुर")
-              : (userProfile.englishStreetArea || "Station Road, Sonarpur"),
+              ? (userProfile.streetArea || "")
+              : (userProfile.englishStreetArea || userProfile.streetArea || ""),
           landmark:
             lang === "hi"
-              ? (userProfile.landmark || "सोनारपुर रेलवे स्टेशन के निकट")
-              : (userProfile.englishLandmark || "Near Sonarpur Railway Station"),
+              ? (userProfile.landmark || "")
+              : (userProfile.englishLandmark || userProfile.landmark || ""),
           defaultGrind: userProfile.defaultGrind || "बारीक (रोटी)",
         });
       });
@@ -129,10 +121,7 @@ export default function UserProfileModal({
         onUpdateProfile({
           ...sanitized,
           englishName: sanitized.name,
-          name:
-            userProfile?.name && userProfile?.name !== "Somnath Baidya"
-              ? userProfile.name
-              : sanitized.name,
+          name: userProfile?.name || sanitized.name,
         });
       }
     }
@@ -440,7 +429,7 @@ export default function UserProfileModal({
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder={lang === "hi" ? "जैसे: सोमनाथ बैद्य" : "e.g., Somnath Baidya"}
+                    placeholder={lang === "hi" ? "अपना पूरा नाम लिखें" : "Enter your full name"}
                     className="w-full bg-stone-900 border border-stone-800 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-stone-100 placeholder-stone-500 outline-none transition-all"
                   />
                 </div>
@@ -465,7 +454,7 @@ export default function UserProfileModal({
                           phone: e.target.value.replace(/\D/g, ""),
                         });
                       }}
-                      placeholder="89181 19210"
+                      placeholder="98XXX XXXXX"
                       className={`w-full bg-stone-900 border rounded-xl pl-11 pr-3 py-2 text-xs text-stone-100 font-mono placeholder-stone-500 outline-none transition-all ${
                         profilePhoneError
                           ? "border-rose-500 focus:border-rose-400"
@@ -675,19 +664,13 @@ export default function UserProfileModal({
                         </div>
                       </div>
                     </div>
-
-                    {/* Explicit Role Badge: role = customer */}
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-emerald-950/80 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      role: customer
-                    </span>
                   </div>
 
                   <div className="pt-2 border-t border-stone-800/80 grid grid-cols-2 gap-2 text-[11px]">
                     <div className="bg-stone-900/60 p-2 rounded-xl">
-                      <span className="text-stone-500 block text-[10px]">UID:</span>
+                      <span className="text-stone-500 block text-[10px]">Account ID:</span>
                       <span className="text-stone-300 font-mono text-[10px] truncate block">
-                        {currentUser?.uid || "cust_local"}
+                        {currentUser?.uid || "—"}
                       </span>
                     </div>
                     <div className="bg-stone-900/60 p-2 rounded-xl">
@@ -704,8 +687,8 @@ export default function UserProfileModal({
                     <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                     <span suppressHydrationWarning>
                       {lang === "hi"
-                        ? "आपका खाता Firestore के /users कलेक्शन में 'customer' भूमिका के साथ सिंक है। आप लाइव ऑर्डर ट्रैक कर सकते हैं।"
-                        : "Your account is synced in Firestore /users collection with role: 'customer'. Ready for real-time tracking."}
+                        ? "आपका ग्राहक खाता सक्रिय है और आप लाइव ऑर्डर ट्रैक कर सकते हैं।"
+                        : "Your customer account is active and ready for real-time order tracking."}
                     </span>
                   </div>
                 </div>
@@ -826,7 +809,7 @@ export default function UserProfileModal({
                             maxLength={10}
                             value={authPhone}
                             onChange={(e) => setAuthPhone(e.target.value.replace(/\D/g, ""))}
-                            placeholder="98765 43210"
+                            placeholder="98XXX XXXXX"
                             className="w-full bg-stone-900 border border-stone-800 focus:border-amber-500 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-100 font-mono placeholder-stone-500 outline-none transition-all"
                           />
                         </div>
@@ -867,16 +850,6 @@ export default function UserProfileModal({
                         className="w-full bg-stone-900 border border-stone-800 focus:border-amber-500 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-100 placeholder-stone-500 outline-none transition-all"
                       />
                     </div>
-                  </div>
-
-                  {/* Explicit Role Tag Info */}
-                  <div className="p-2.5 rounded-xl bg-stone-950/60 border border-stone-800 text-[11px] text-stone-400 flex items-center justify-between">
-                    <span suppressHydrationWarning>
-                      {lang === "hi" ? "असाइन की जाने वाली भूमिका:" : "Firestore Role assigned:"}
-                    </span>
-                    <span className="font-mono text-emerald-400 font-bold bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-500/30">
-                      role: &quot;customer&quot;
-                    </span>
                   </div>
 
                   <button
