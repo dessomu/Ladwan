@@ -16,7 +16,6 @@ import {
   AlertCircle,
   Globe,
   LogOut,
-  ShieldCheck,
   MapPin,
   Crosshair,
 } from "lucide-react";
@@ -303,7 +302,7 @@ export default function ProfileView({ store }) {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="w-full bg-slate-950/60 border border-slate-700/60 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-200 placeholder-slate-600 focus:outline-none focus:border-blue-500/50"
-                placeholder="+91 98000 00000"
+                placeholder="+91 98XXX XXXXX"
               />
             </div>
           </div>
@@ -594,17 +593,7 @@ export default function ProfileView({ store }) {
             {lang === "hi" ? "लॉग-इन खाता:" : "Signed in as:"}
           </span>
           <span className="text-slate-200 font-mono text-[11px] truncate max-w-[180px]">
-            {store.currentUser?.email || agentProfile?.phone || "Demo Rider"}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-400 font-medium">
-            {lang === "hi" ? "सिस्टम भूमिका:" : "Firestore Role:"}
-          </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-400 font-bold text-[10px]">
-            <ShieldCheck className="w-3 h-3" />
-            <span>role: &quot;delivery-boy&quot;</span>
+            {store.currentUser?.email || agentProfile?.phone || "—"}
           </span>
         </div>
 

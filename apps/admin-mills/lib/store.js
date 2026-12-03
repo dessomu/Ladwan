@@ -100,17 +100,31 @@ export const millRepository = {
     return isFirebaseConfigured;
   },
 
-  getMill(millId = "mill_mv99nb48") {
+  getMill(millId = "") {
+    if (!millId) {
+      return {
+        id: "",
+        name: "",
+        englishName: "",
+        isOpen: true,
+        acceptingOrders: true,
+        address: "",
+        city: "",
+        phone: "",
+        location: { lat: 22.4385, lng: 88.4022 },
+        deliveryRadiusKm: 5,
+      };
+    }
     const storageKey = `${STORAGE_KEYS.MILL}_${millId}`;
     const fallback = {
       id: millId,
-      name: "लाडवां शुद्ध आटा चक्की",
-      englishName: "Ladwan Fresh Atta Chakki",
+      name: "लाडवां आटा चक्की",
+      englishName: "Ladwan Atta Chakki",
       isOpen: true,
       acceptingOrders: true,
-      address: "Shop 4, Station Road, Sonarpur",
-      city: "Kolkata",
-      phone: "+91 89181 19210",
+      address: "",
+      city: "",
+      phone: "",
       location: { lat: 22.4385, lng: 88.4022 },
       deliveryRadiusKm: 5,
     };
@@ -443,59 +457,9 @@ export const millRepository = {
     return updated;
   },
 
-  // Simulate an incoming live customer order (triggers audio chime!)
-  simulateIncomingOrder(millId = "mill_shree_ram_01") {
-    const orders = this.getOrders(millId);
-    const sampleTokens = ["43", "44", "45", "46"];
-    const randomToken = sampleTokens[Math.floor(Math.random() * sampleTokens.length)];
-    const newId = `LDW-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const newOrder = {
-      id: newId,
-      tokenNumber: randomToken,
-      createdAt: new Date().toISOString(),
-      status: "pending",
-      urgency: "high",
-      millId: millId || "mill_shree_ram_01",
-      customer: {
-        name: "अमित कुमार",
-        englishName: "Amit Kumar",
-        phone: "+91 98711 55667",
-        address: "मकान नं. 56, गली 4, रेलवे रोड कॉलोनी",
-        englishAddress: "House No. 56, Street 4, Railway Road Colony",
-        distanceKm: "1.2 km",
-      },
-      items: [
-        {
-          productId: "prod_sample_01",
-          name: "MP सिहोर शरबती गेहूं आटा",
-          englishName: "MP Sehore Sharbati Wheat Atta",
-          weight: "5kg",
-          grind: "बारीक (रोटी)",
-          englishGrind: "Fine (Roti)",
-          unitPrice: 235,
-          quantity: 1,
-        },
-      ],
-      totalAmount: 235,
-      paymentMethod: "Online UPI (Paid)",
-      isPaid: true,
-      specialInstructions: "चक्की से गरम-गरम आटा चाहिए, जल्दी भेजें।",
-      englishSpecialInstructions: "Need freshly milled warm flour, please dispatch quickly.",
-      prepTimeMinutes: 15,
-    };
-
-    const updated = [newOrder, ...orders];
-    const storageKey = isDemoId(millId) ? STORAGE_KEYS.ORDERS : `${STORAGE_KEYS.ORDERS}_${millId}`;
-    setStoredJson(storageKey, updated);
-    soundManager.playOrderBell();
-
-    // Live Firestore sync
-    if (isFirebaseConfigured) {
-      saveOrder(newOrder).catch((err) => console.error("[Firestore] saveOrder error:", err));
-    }
-
-    return newOrder;
+  // Order simulation disabled in production / Firebase mode
+  simulateIncomingOrder() {
+    return null;
   },
 
   getMetrics(millId = "mill_shree_ram_01") {
@@ -531,7 +495,7 @@ export const millRepository = {
 // REACTIVE CUSTOM HOOK: useChakkiStore(millId)
 // -------------------------------------------------------------
 export function useChakkiStore(activeMillId) {
-  const effectiveMillId = activeMillId || "mill_mv99nb48";
+  const effectiveMillId = activeMillId || "";
 
   const [mill, setMill] = useState(() => millRepository.getMill(effectiveMillId));
   const [products, setProducts] = useState(() => millRepository.getProducts(effectiveMillId));

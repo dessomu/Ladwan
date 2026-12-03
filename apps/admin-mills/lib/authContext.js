@@ -3,12 +3,9 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import {
   subscribeToAuthState,
-  loginWithEmail as sharedLoginWithEmail,
   loginWithRole as sharedLoginWithRole,
-  loginWithDemo as sharedLoginWithDemo,
   registerMillOwner as sharedRegisterMillOwner,
   logout as sharedLogout,
-  DEMO_USERS,
 } from "@ladwan/database/auth";
 import { ROLES } from "@ladwan/database/schemas";
 import { isFirebaseConfigured } from "@ladwan/database";
@@ -62,24 +59,6 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const loginWithDemo = async (demoKey = "mill_owner_1") => {
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await sharedLoginWithDemo(demoKey);
-      if (res.success) {
-        setUser(res.user);
-      }
-      return res;
-    } catch (err) {
-      const msg = err.message || "Demo login failed";
-      setError(msg);
-      return { success: false, error: msg };
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const registerMillOwner = async (data) => {
     setError(null);
     setLoading(true);
@@ -118,9 +97,7 @@ export function AuthProvider({ children }) {
     loading,
     error,
     isFirebaseConfigured,
-    DEMO_USERS,
     loginWithEmail,
-    loginWithDemo,
     registerMillOwner,
     logout,
     clearError,

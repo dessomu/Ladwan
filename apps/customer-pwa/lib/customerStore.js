@@ -53,15 +53,15 @@ const STORAGE_KEYS = {
 };
 
 const DEFAULT_PROFILE = {
-  name: "सोमनाथ बैद्य",
-  englishName: "Somnath Baidya",
-  phone: "8918119210",
-  houseFlat: "फ्लैट 4B, ग्रीनफील्ड सिटी",
-  englishHouseFlat: "Flat 4B, Greenfield City",
-  streetArea: "स्टेशन रोड, सोनारपुर",
-  englishStreetArea: "Station Road, Sonarpur",
-  landmark: "सोनारपुर रेलवे स्टेशन के निकट",
-  englishLandmark: "Near Sonarpur Railway Station",
+  name: "",
+  englishName: "",
+  phone: "",
+  houseFlat: "",
+  englishHouseFlat: "",
+  streetArea: "",
+  englishStreetArea: "",
+  landmark: "",
+  englishLandmark: "",
   defaultGrind: "बारीक (रोटी)",
   englishDefaultGrind: "Fine (Roti)",
 };
@@ -281,16 +281,21 @@ export function useCustomerStore() {
 
       const savedProfile = getStoredJson(STORAGE_KEYS.PROFILE, null);
       if (savedProfile) {
-        setUserProfileState({
-          ...DEFAULT_PROFILE,
-          ...savedProfile,
-          englishName:
-            savedProfile.englishName ||
-            (savedProfile.name === "सोमनाथ बैद्य"
-              ? "Somnath Baidya"
-              : savedProfile.name) ||
-            "Somnath Baidya",
-        });
+        const isLegacyDemoProfile =
+          !savedProfile.uid &&
+          (savedProfile.name === "सोमनाथ बैद्य" || savedProfile.englishName === "Somnath Baidya") &&
+          savedProfile.phone === "8918119210";
+
+        if (isLegacyDemoProfile) {
+          setStoredJson(STORAGE_KEYS.PROFILE, DEFAULT_PROFILE);
+          setUserProfileState(DEFAULT_PROFILE);
+        } else {
+          setUserProfileState({
+            ...DEFAULT_PROFILE,
+            ...savedProfile,
+            englishName: savedProfile.englishName || savedProfile.name || "",
+          });
+        }
       }
     });
 
@@ -307,7 +312,7 @@ export function useCustomerStore() {
       setStoredJson(STORAGE_KEYS.PROFILE, merged);
 
       if (isFirebaseConfigured) {
-        const phoneClean = merged.phone ? String(merged.phone).replace(/\D/g, "") : "8918119210";
+        const phoneClean = merged.phone ? String(merged.phone).replace(/\D/g, "") : Date.now().toString(36);
         const uid = merged.uid || `cust_${phoneClean}`;
         const userDoc = {
           uid,

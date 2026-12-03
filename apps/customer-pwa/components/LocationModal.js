@@ -182,7 +182,7 @@ export default function LocationModal({
           <div>
             <div className="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Building className="w-3.5 h-3.5 text-amber-400" />
-              <span>{lang === "hi" ? "लोकप्रिय टेस्ट इलाके" : "Quick Test Localities"}</span>
+              <span>{lang === "hi" ? "प्रमुख सेवा क्षेत्र" : "Popular Service Areas"}</span>
             </div>
             <div className="space-y-2">
               {filteredPresets.map((item) => {

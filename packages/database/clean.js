@@ -74,17 +74,15 @@ async function resetMillsAndInventory() {
 }
 
 async function run() {
-  const collectionsToPurge = ["orders", "users", "reviews", "notifications"];
+  const collectionsToPurge = ["orders", "users", "reviews", "notifications", "mills"];
   const summary = {};
 
   for (const col of collectionsToPurge) {
     summary[col] = await purgeCollection(col);
   }
 
-  await resetMillsAndInventory();
-
   console.log("\n=======================================================");
-  console.log("🎉 FIREBASE CLEAN COMPLETE");
+  console.log("🎉 FIREBASE CLEAN COMPLETE (No dummy mills or seed accounts added)");
   console.log("Purge Summary:");
   for (const [col, count] of Object.entries(summary)) {
     console.log(` - ${col}: ${count} deleted`);

@@ -31,13 +31,6 @@ export default function Header({ store }) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* Firebase live badge */}
-          {isFirebase && (
-            <span className="px-2 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-              LIVE
-            </span>
-          )}
-
           {/* Lang toggle */}
           <button
             onClick={toggleLang}

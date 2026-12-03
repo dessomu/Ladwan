@@ -59,21 +59,19 @@ export default function Header({
   // Extract user first name for personalized touch with bilingual support
   const isHindi = lang === "hi";
   const rawName = isHindi
-    ? (userProfile?.name || "सोमनाथ बैद्य")
-    : (userProfile?.englishName ||
-        (userProfile?.name === "सोमनाथ बैद्य"
-          ? "Somnath Baidya"
-          : userProfile?.name) ||
-        "Somnath Baidya");
+    ? (userProfile?.name || "")
+    : (userProfile?.englishName || userProfile?.name || "");
   const trimmedName = rawName?.trim();
   const firstName = trimmedName
     ? trimmedName.split(" ")[0]
     : isHindi
     ? "अतिथि"
     : "Guest";
-  const userInitial = isHindi
-    ? (firstName ? firstName.charAt(0) : "स")
-    : (firstName ? firstName.charAt(0).toUpperCase() : "S");
+  const userInitial = trimmedName
+    ? firstName.charAt(0).toUpperCase()
+    : isHindi
+    ? "अ"
+    : "G";
 
   // Continuous vertical column ticker - Myntra style
   const [tickerIndex, setTickerIndex] = useState(0);

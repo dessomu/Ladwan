@@ -758,7 +758,7 @@ export default function OrderTrackingView({
                     : order.millEnglishName || order.millName}
                 </div>
                 <div className="text-[11px] text-stone-400">
-                  {order.millPhone || "+91 98765 43210"}
+                  {order.millPhone || "—"}
                 </div>
               </div>
             </div>

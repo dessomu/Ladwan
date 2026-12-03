@@ -35,15 +35,11 @@ export default function CheckoutModal({
   lang,
   products = [],
 }) {
-  const isDefaultName =
-    !userProfile?.name ||
-    userProfile?.name === "सोमनाथ बैद्य" ||
-    userProfile?.name === "Somnath Baidya";
-  const defaultDisplayName = isDefaultName
-    ? (lang === "hi" ? "सोमनाथ बैद्य" : "Somnath Baidya")
-    : (lang === "hi" ? userProfile?.name : (userProfile?.englishName || userProfile?.name));
+  const initialDisplayName = lang === "hi"
+    ? (userProfile?.name || "")
+    : (userProfile?.englishName || userProfile?.name || "");
 
-  const [customerName, setCustomerName] = useState(defaultDisplayName || "");
+  const [customerName, setCustomerName] = useState(initialDisplayName || "");
   const [customerPhone, setCustomerPhone] = useState(userProfile?.phone || "");
   const [addressLine, setAddressLine] = useState(
     (lang === "hi"
@@ -60,13 +56,9 @@ export default function CheckoutModal({
 
   useEffect(() => {
     if (userProfile && isOpen) {
-      const isDefault =
-        !userProfile.name ||
-        userProfile.name === "सोमनाथ बैद्य" ||
-        userProfile.name === "Somnath Baidya";
-      const nameToShow = isDefault
-        ? (lang === "hi" ? "सोमनाथ बैद्य" : "Somnath Baidya")
-        : (lang === "hi" ? userProfile.name : (userProfile.englishName || userProfile.name));
+      const nameToShow = lang === "hi"
+        ? (userProfile.name || "")
+        : (userProfile.englishName || userProfile.name || "");
       queueMicrotask(() => {
         if (nameToShow) setCustomerName(nameToShow);
         if (userProfile.phone) setCustomerPhone(userProfile.phone);
@@ -345,7 +337,7 @@ export default function CheckoutModal({
                     setCustomerPhone(e.target.value);
                     setErrorMsg("");
                   }}
-                  placeholder="8918119210"
+                  placeholder="98XXX XXXXX"
                   className={`w-full px-3.5 py-2.5 bg-stone-950 border rounded-xl text-stone-100 text-xs focus:outline-none ${
                     customerPhone.trim() && !phoneCheck.valid
                       ? "border-rose-500/70 focus:border-rose-500"
