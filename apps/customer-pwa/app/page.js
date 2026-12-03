@@ -225,36 +225,23 @@ export default function ConsumerPwaHome() {
               <div>
                 <p className="text-xs sm:text-sm font-black text-amber-100" suppressHydrationWarning>
                   {lang === "hi"
-                    ? "वर्तमान पता 5 किमी डिलीवरी क्षेत्र से बाहर है"
-                    : "Location is outside 5 km chakki delivery zone"}
+                    ? "वर्तमान पता चक्की की डिलीवरी सीमा से बाहर है"
+                    : "Location is outside nearby chakki delivery zone"}
                 </p>
                 <p className="text-[11px] text-amber-300/80 mt-0.5" suppressHydrationWarning>
                   {lang === "hi"
-                    ? "चक्की सोनारपुर में है। ताज़ा आटा मँगवाने के लिए सोनारपुर हब चुनें।"
-                    : "Chakki is located in Sonarpur. Switch to Sonarpur Hub to browse deliverable attas."}
+                    ? "ताज़ा आटा मँगवाने के लिए कृपया अपना डिलीवरी स्थान अपडेट करें।"
+                    : "Please update your delivery location to match nearby open chakkis."}
                 </p>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => {
-                const sonarpur = {
-                  id: "sonarpur_kolkata",
-                  name: "Sonarpur, Kolkata",
-                  hindiName: "सोनारपुर, कोलकाता",
-                  area: "Station Road, Sonarpur",
-                  city: "Kolkata",
-                  state: "West Bengal",
-                  pincode: "700150",
-                  lat: 22.4385,
-                  lng: 88.4022,
-                };
-                setLocation(sonarpur);
-              }}
+              onClick={() => setIsLocationModalOpen(true)}
               className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-stone-950 font-black text-xs shrink-0 shadow-md active:scale-95 transition-all"
             >
               <span suppressHydrationWarning>
-                {lang === "hi" ? "सोनारपुर चुनें (Switch to Sonarpur)" : "Switch to Sonarpur Hub"}
+                {lang === "hi" ? "स्थान बदलें (Change Location)" : "Change Location"}
               </span>
             </button>
           </div>
@@ -523,13 +510,15 @@ export default function ConsumerPwaHome() {
                             <span>{mill.eta || "30-40 min"} ETA</span>
                           </span>
 
-                          <span className="px-2.5 py-1 rounded-lg bg-stone-950/80 text-stone-300 font-semibold border border-stone-800 flex items-center gap-1" suppressHydrationWarning>
-                            <MapPin className="w-3 h-3 text-amber-400" />
-                            <span>
-                              {mill.formattedDistance || "1.2 km"}{" "}
-                              {lang === "hi" ? "दूर" : "away"}
+                          {mill.formattedDistance && (
+                            <span className="px-2.5 py-1 rounded-lg bg-stone-950/80 text-stone-300 font-semibold border border-stone-800 flex items-center gap-1" suppressHydrationWarning>
+                              <MapPin className="w-3 h-3 text-amber-400" />
+                              <span>
+                                {mill.formattedDistance}{" "}
+                                {lang === "hi" ? "दूर" : "away"}
+                              </span>
                             </span>
-                          </span>
+                          )}
 
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-950/50 text-emerald-400 font-semibold border border-emerald-900/40" suppressHydrationWarning>
                             {lang === "hi"

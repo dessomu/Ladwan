@@ -100,13 +100,15 @@ export default function MillSelectorModal({
                     <span>{mill.eta || "30-40 min"} ETA</span>
                   </span>
 
-                  <span className="px-2 py-0.5 rounded-md bg-stone-800 text-stone-300 font-semibold flex items-center gap-1" suppressHydrationWarning>
-                    <MapPin className="w-3 h-3 text-amber-400" />
-                    <span>
-                      {mill.formattedDistance || "1.2 km"}{" "}
-                      {lang === "hi" ? "दूर" : "away"}
+                  {mill.formattedDistance && (
+                    <span className="px-2 py-0.5 rounded-md bg-stone-800 text-stone-300 font-semibold flex items-center gap-1" suppressHydrationWarning>
+                      <MapPin className="w-3 h-3 text-amber-400" />
+                      <span>
+                        {mill.formattedDistance}{" "}
+                        {lang === "hi" ? "दूर" : "away"}
+                      </span>
                     </span>
-                  </span>
+                  )}
 
                   <span className="px-2 py-0.5 rounded-md bg-emerald-950/60 text-emerald-400 font-semibold border border-emerald-900/40" suppressHydrationWarning>
                     {lang === "hi"
