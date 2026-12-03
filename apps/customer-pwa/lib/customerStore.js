@@ -144,7 +144,7 @@ export function useCustomerStore() {
   const [lang, setLang] = useState("hi");
 
   // Predictable initial states identical on SSR and initial client render
-  const [location, setLocationState] = useState(DEFAULT_LOCATION);
+  const [location, setLocationState] = useState(null);
   const [allMills, setAllMills] = useState([]);
   const [selectedMillId, setSelectedMillIdState] = useState(null);
   const [cart, setCartState] = useState([]);
@@ -327,10 +327,10 @@ export function useCustomerStore() {
             houseFlat: merged.houseFlat || "",
             streetArea: merged.streetArea || "",
             landmark: merged.landmark || "",
-            area: merged.streetArea || location?.area || "Sonarpur",
-            city: location?.city || "Kolkata",
-            lat: location?.lat || 22.4435,
-            lng: location?.lng || 88.4128,
+            area: merged.streetArea || location?.area || "",
+            city: location?.city || "",
+            lat: location?.lat ?? null,
+            lng: location?.lng ?? null,
           },
           defaultGrind: merged.defaultGrind || "बारीक (रोटी)",
           updatedAt: new Date().toISOString(),
@@ -377,12 +377,27 @@ export function useCustomerStore() {
     }
   }, [selectedMillId]);
 
-  // 2. Compute nearby mills with distances from customer location
+  // 2. Compute nearby mills with distances from customer location (when pinned)
   const millsWithDistance = useMemo(() => {
-    const custLat = Number(location?.lat ?? DEFAULT_LOCATION.lat);
-    const custLng = Number(location?.lng ?? DEFAULT_LOCATION.lng);
+    const hasCoords =
+      location?.lat != null &&
+      location?.lng != null &&
+      !isNaN(Number(location.lat)) &&
+      !isNaN(Number(location.lng));
+    const custLat = hasCoords ? Number(location.lat) : null;
+    const custLng = hasCoords ? Number(location.lng) : null;
 
     return allMills.map((mill) => {
+      if (!hasCoords) {
+        return {
+          ...mill,
+          distanceKm: null,
+          formattedDistance: "",
+          isWithinRadius: true,
+          eta: mill.eta || "30-45 min",
+        };
+      }
+
       const rawLat = mill.location?.lat ?? mill.lat ?? 22.4385;
       const rawLng = mill.location?.lng ?? mill.lng ?? 88.4022;
       const millLat = Number(rawLat);
@@ -405,12 +420,17 @@ export function useCustomerStore() {
   const deliverableMills = useMemo(() => {
     return millsWithDistance.filter(
       (m) => m.isOpen !== false && m.isWithinRadius
-    ).sort((a, b) => a.distanceKm - b.distanceKm);
+    ).sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
   }, [millsWithDistance]);
 
   const isOutOfDeliveryZone = useMemo(() => {
-    return deliverableMills.length === 0 && millsWithDistance.length > 0;
-  }, [deliverableMills, millsWithDistance]);
+    const hasPinnedCoords =
+      location?.lat != null &&
+      location?.lng != null &&
+      !isNaN(Number(location.lat)) &&
+      !isNaN(Number(location.lng));
+    return hasPinnedCoords && deliverableMills.length === 0 && millsWithDistance.length > 0;
+  }, [location, deliverableMills, millsWithDistance]);
 
   // Filter mills that are currently OPEN and within radius, with graceful fallback
   const nearbyMills = useMemo(() => {
@@ -420,7 +440,7 @@ export function useCustomerStore() {
     // If no mill within strict radius, return closest open mill with distance flag
     return millsWithDistance
       .filter((m) => m.isOpen !== false)
-      .sort((a, b) => a.distanceKm - b.distanceKm);
+      .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
   }, [deliverableMills, millsWithDistance]);
 
   // 3. Resolve selected mill
@@ -781,10 +801,10 @@ export function useCustomerStore() {
       const orderId = `ord_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       const orderNumber = `LDW-${Math.floor(1000 + Math.random() * 9000)}`;
       const tokenNumber = `${Math.floor(10 + Math.random() * 89)}`;
-      const fullAddress = addressDetails.address || location.name;
+      const fullAddress = addressDetails.address || location?.name || "";
       const currentTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      const distanceString = selectedMill.distance || (selectedMill.distanceKm ? `${selectedMill.distanceKm} km` : "1.2 km");
-      const distanceKmVal = typeof selectedMill.distanceKm === "number" ? `${selectedMill.distanceKm} km` : (selectedMill.distance || "1.2 km");
+      const distanceString = selectedMill.distance || (typeof selectedMill.distanceKm === "number" ? `${selectedMill.distanceKm} km` : "");
+      const distanceKmVal = typeof selectedMill.distanceKm === "number" ? `${selectedMill.distanceKm} km` : (selectedMill.distance || "");
 
       // Ensure customer has an active session (existing login or anonymous guest session)
       let activeCustomer = currentUser;
@@ -848,11 +868,11 @@ export function useCustomerStore() {
           houseFlat: addressDetails.flatNumber || "",
           landmark: addressDetails.landmark || "",
           area: addressDetails.area || location?.area || "",
-          city: addressDetails.city || location?.city || "Kolkata",
-          pincode: addressDetails.pincode || location?.pincode || "700150",
+          city: addressDetails.city || location?.city || "",
+          pincode: addressDetails.pincode || location?.pincode || "",
           instructions: addressDetails.instructions || "",
-          lat: Number(location?.lat ?? DEFAULT_LOCATION.lat),
-          lng: Number(location?.lng ?? DEFAULT_LOCATION.lng),
+          lat: Number(location?.lat ?? selectedMill.location?.lat ?? selectedMill.lat ?? 22.4385),
+          lng: Number(location?.lng ?? selectedMill.location?.lng ?? selectedMill.lng ?? 88.4022),
         },
         currentTime,
         distance: distanceString,

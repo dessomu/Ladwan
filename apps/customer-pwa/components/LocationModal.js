@@ -6,12 +6,9 @@ import {
   MapPin,
   Crosshair,
   X,
-  Check,
-  Search,
-  Building,
   Navigation,
+  Trash2,
 } from "lucide-react";
-import { PRESET_LOCALITIES } from "@ladwan/database/schemas";
 import { getCurrentGpsPosition } from "../lib/geo";
 
 export default function LocationModal({
@@ -23,11 +20,10 @@ export default function LocationModal({
 }) {
   const [isDetecting, setIsDetecting] = useState(false);
   const [gpsError, setGpsError] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
   const [customAddress, setCustomAddress] = useState("");
   const [showManualCoords, setShowManualCoords] = useState(false);
-  const [customLat, setCustomLat] = useState(String(currentLocation?.lat || 22.4385));
-  const [customLng, setCustomLng] = useState(String(currentLocation?.lng || 88.4022));
+  const [customLat, setCustomLat] = useState(currentLocation?.lat != null ? String(currentLocation.lat) : "");
+  const [customLng, setCustomLng] = useState(currentLocation?.lng != null ? String(currentLocation.lng) : "");
 
   if (!isOpen) return null;
 
@@ -38,10 +34,10 @@ export default function LocationModal({
       const coords = await getCurrentGpsPosition();
       const detected = {
         id: `gps_${Date.now()}`,
-        name: "मेरा वर्तमान स्थान (Current GPS Location)",
+        name: lang === "hi" ? "वर्तमान जीपीएस स्थान" : "Current GPS Location",
         hindiName: "वर्तमान जीपीएस स्थान",
-        area: "Detected via GPS",
-        city: "Nearby",
+        area: "GPS",
+        city: "",
         lat: Number(coords.lat),
         lng: Number(coords.lng),
         isGps: true,
@@ -53,8 +49,8 @@ export default function LocationModal({
     } catch (err) {
       setGpsError(
         lang === "hi"
-          ? "जीपीएस सिग्नल नहीं मिला। कृपया नीचे दी गई सूची से इलाका चुनें या मैन्युअल निर्देशांक दर्ज करें।"
-          : "Unable to detect GPS. Please pick a locality below or enter manual coordinates."
+          ? "जीपीएस सिग्नल नहीं मिला। कृपया नीचे अपना स्थान लिखें या मैन्युअल निर्देशांक दर्ज करें।"
+          : "Unable to detect GPS. Please enter your location below or add manual coordinates."
       );
     } finally {
       setIsDetecting(false);
@@ -65,34 +61,25 @@ export default function LocationModal({
     e.preventDefault();
     if (!customAddress.trim()) return;
 
-    // Sanitize input coordinates
     const parsedLat = parseFloat(customLat);
     const parsedLng = parseFloat(customLng);
-    const validLat = !isNaN(parsedLat) && parsedLat >= -90 && parsedLat <= 90 ? parsedLat : (currentLocation?.lat || 22.4385);
-    const validLng = !isNaN(parsedLng) && parsedLng >= -180 && parsedLng <= 180 ? parsedLng : (currentLocation?.lng || 88.4022);
+    const hasValidLat = customLat.trim() !== "" && !isNaN(parsedLat) && parsedLat >= -90 && parsedLat <= 90;
+    const hasValidLng = customLng.trim() !== "" && !isNaN(parsedLng) && parsedLng >= -180 && parsedLng <= 180;
 
+    const cleanName = customAddress.trim().replace(/[<>]/g, "");
     const manualLoc = {
       id: `custom_${Date.now()}`,
-      name: customAddress.trim().replace(/[<>]/g, ""),
-      hindiName: customAddress.trim().replace(/[<>]/g, ""),
-      area: customAddress.trim().replace(/[<>]/g, ""),
-      city: "Kolkata",
-      lat: validLat,
-      lng: validLng,
+      name: cleanName,
+      hindiName: cleanName,
+      area: cleanName,
+      city: "",
+      lat: hasValidLat ? parsedLat : (currentLocation?.lat ?? null),
+      lng: hasValidLng ? parsedLng : (currentLocation?.lng ?? null),
       isManual: true,
     };
     onSelectLocation(manualLoc);
     onClose();
   };
-
-  const filteredPresets = PRESET_LOCALITIES.filter((item) => {
-    const q = searchQuery.toLowerCase();
-    return (
-      item.name.toLowerCase().includes(q) ||
-      item.hindiName.includes(q) ||
-      item.city.toLowerCase().includes(q)
-    );
-  });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -162,80 +149,39 @@ export default function LocationModal({
             </div>
           )}
 
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-3 text-stone-500" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={
-                lang === "hi"
-                  ? "इलाका, शहर या पिनकोड खोजें..."
-                  : "Search locality, city or pincode..."
-              }
-              className="w-full pl-9 pr-3 py-2.5 bg-stone-950 border border-stone-800 rounded-xl text-stone-200 text-xs placeholder:text-stone-500 focus:outline-none focus:border-amber-500"
-            />
-          </div>
-
-          {/* Preset Popular Localities */}
-          <div>
-            <div className="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5 text-amber-400" />
-              <span>{lang === "hi" ? "प्रमुख सेवा क्षेत्र" : "Popular Service Areas"}</span>
+          {/* Current Selected Location (if any) */}
+          {currentLocation?.name && (
+            <div className="p-3 rounded-2xl bg-stone-950/80 border border-stone-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <MapPin className="w-4 h-4 text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] text-stone-400 font-semibold uppercase tracking-wider">
+                    {lang === "hi" ? "वर्तमान चयनित स्थान" : "Selected Location"}
+                  </div>
+                  <div className="text-xs font-bold text-stone-100 truncate">
+                    {currentLocation.name}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectLocation(null);
+                  onClose();
+                }}
+                className="p-1.5 rounded-lg bg-stone-900 hover:bg-red-950/50 text-stone-400 hover:text-red-400 transition-colors shrink-0"
+                title={lang === "hi" ? "स्थान हटाएं" : "Clear location"}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <div className="space-y-2">
-              {filteredPresets.map((item) => {
-                const isSelected = currentLocation?.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      onSelectLocation(item);
-                      onClose();
-                    }}
-                    className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all ${
-                      isSelected
-                        ? "bg-amber-500/15 border-amber-500/60 shadow-lg shadow-amber-500/5"
-                        : "bg-stone-950/70 hover:bg-stone-800/60 border-stone-800 hover:border-stone-700"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? "bg-amber-500 text-stone-950 font-bold"
-                            : "bg-stone-800 text-stone-400"
-                        }`}
-                      >
-                        <MapPin className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-stone-100 flex items-center gap-1.5">
-                          <span>{item.name}</span>
-                          {item.isDefault && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">
-                              अनुशंसित / Default
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-stone-400">
-                          {item.area} • {item.city} ({item.pincode})
-                        </div>
-                      </div>
-                    </div>
-                    {isSelected && <Check className="w-4 h-4 text-amber-400 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          )}
 
-          {/* Manual Address & Precise Coordinates Input */}
-          <form onSubmit={handleCustomSubmit} className="pt-3 border-t border-stone-800 space-y-2">
+          {/* Add Your Location Input */}
+          <form onSubmit={handleCustomSubmit} className="pt-2 border-t border-stone-800 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="block text-[11px] font-bold text-stone-400 uppercase tracking-wider">
-                {lang === "hi" ? "कस्टम पता व सटीक निर्देशांक" : "Custom Address & Precise Coordinates"}
+                {lang === "hi" ? "अपना स्थान जोड़ें" : "Add Your Location"}
               </label>
               <button
                 type="button"
@@ -255,17 +201,17 @@ export default function LocationModal({
                 onChange={(e) => setCustomAddress(e.target.value)}
                 placeholder={
                   lang === "hi"
-                    ? "उदा. सोनारपुर बाज़ार, कोलकाता..."
-                    : "e.g. Sonarpur Station Road..."
+                    ? "अपना स्थान जोड़ें (इलाका, सड़क या पिनकोड)..."
+                    : "Add your location (area, street or pincode)..."
                 }
-                className="flex-1 px-3 py-2 bg-stone-950 border border-stone-800 rounded-xl text-stone-200 text-xs placeholder:text-stone-500 focus:outline-none focus:border-amber-500"
+                className="flex-1 px-3 py-2.5 bg-stone-950 border border-stone-800 rounded-xl text-stone-200 text-xs placeholder:text-stone-500 focus:outline-none focus:border-amber-500"
               />
               <button
                 type="submit"
                 disabled={!customAddress.trim()}
-                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-bold text-xs rounded-xl transition-all shadow-md active:scale-95 shrink-0"
+                className="px-3.5 py-2.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-bold text-xs rounded-xl transition-all shadow-md active:scale-95 shrink-0"
               >
-                {lang === "hi" ? "सेट करें" : "Set Location"}
+                {lang === "hi" ? "जोड़ें" : "Save"}
               </button>
             </div>
 

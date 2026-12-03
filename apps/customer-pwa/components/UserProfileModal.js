@@ -495,10 +495,12 @@ export default function UserProfileModal({
                   <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <div className="min-w-0">
                     <span className="text-stone-300 font-semibold truncate block">
-                      {location?.name || "Sonarpur, Kolkata"}
+                      {location?.name || (lang === "hi" ? "अपना स्थान जोड़ें" : "Add your location")}
                     </span>
                     <span className="text-[10px] text-stone-500 font-mono">
-                      GPS: {Number(location?.lat || 22.4385).toFixed(4)}°, {Number(location?.lng || 88.4022).toFixed(4)}°
+                      {location?.lat != null && location?.lng != null
+                        ? `GPS: ${Number(location.lat).toFixed(4)}°, ${Number(location.lng).toFixed(4)}°`
+                        : (lang === "hi" ? "जीपीएस पिन सेट नहीं" : "No GPS pin set")}
                     </span>
                   </div>
                 </div>

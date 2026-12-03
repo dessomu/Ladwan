@@ -132,14 +132,18 @@ export default function Header({
               type="button"
               onClick={onOpenLocationModal}
               className="flex items-center gap-1 mt-0.5 group/loc text-left cursor-pointer active:scale-95 transition-all min-w-0"
-              title={location?.name || "Sonarpur, Kolkata"}
+              title={location?.name || (lang === "hi" ? "अपना स्थान जोड़ें" : "Add your location")}
             >
               <MapPin className="w-3 h-3 text-amber-400 shrink-0 group-hover/loc:scale-110 transition-transform" />
               <span
-                className="text-[11px] sm:text-xs font-bold text-stone-300 group-hover/loc:text-amber-300 truncate max-w-[110px] xs:max-w-[150px] sm:max-w-[200px]"
+                className={`text-[11px] sm:text-xs font-bold truncate max-w-[130px] xs:max-w-[160px] sm:max-w-[220px] ${
+                  location?.name
+                    ? "text-stone-300 group-hover/loc:text-amber-300"
+                    : "text-amber-300/90 group-hover/loc:text-amber-200"
+                }`}
                 suppressHydrationWarning
               >
-                {location?.name || "Sonarpur, Kolkata"}
+                {location?.name || (lang === "hi" ? "अपना स्थान जोड़ें" : "Add your location")}
               </span>
               <ChevronDown className="w-3 h-3 text-stone-400 group-hover/loc:text-amber-400 shrink-0 transition-colors" />
             </button>
@@ -231,8 +235,12 @@ export default function Header({
               </div>
               <div className="text-left text-xs min-w-0">
                 <div className="text-[10px] text-stone-400 flex items-center gap-1">
-                  <span>{selectedMill.formattedDistance || "1.2 km"}</span>
-                  <span>•</span>
+                  {selectedMill.formattedDistance ? (
+                    <>
+                      <span>{selectedMill.formattedDistance}</span>
+                      <span>•</span>
+                    </>
+                  ) : null}
                   <span className="text-amber-400 font-semibold underline" suppressHydrationWarning>
                     {lang === "hi" ? "बदलें" : "Change"}
                   </span>
