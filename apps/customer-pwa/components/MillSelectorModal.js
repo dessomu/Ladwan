@@ -118,8 +118,10 @@ export default function MillSelectorModal({
 
                   <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 font-semibold flex items-center gap-1">
                     <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                    <span>{mill.rating || 4.9}</span>
-                    <span className="text-stone-400">({mill.totalReviews || 320})</span>
+                    <span>{mill.rating || (lang === "hi" ? "नया" : "New")}</span>
+                    {Number(mill.totalReviews) > 0 && (
+                      <span className="text-stone-400">({mill.totalReviews})</span>
+                    )}
                   </span>
                 </div>
               </div>

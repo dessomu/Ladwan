@@ -79,6 +79,20 @@ function calculateMetrics(orders = []) {
     return sum + itemsKg;
   }, 0);
 
+  const timedDurations = delivered
+    .map((o) => {
+      const startMs = new Date(o.grindingStartedAt || o.acceptedAt || o.createdAt || 0).getTime();
+      const endMs = new Date(o.deliveredAt || o.packedAt || o.updatedAt || 0).getTime();
+      if (!startMs || !endMs || endMs <= startMs) return null;
+      const mins = Math.round((endMs - startMs) / 60000);
+      return mins >= 1 && mins <= 240 ? mins : null;
+    })
+    .filter((m) => m !== null);
+  const averagePrepMinutes =
+    timedDurations.length > 0
+      ? Math.round(timedDurations.reduce((a, b) => a + b, 0) / timedDurations.length)
+      : null;
+
   return {
     todayTotalKg: Math.round(totalKg * 100) / 100,
     todayOrdersCount: activeOrders.length,
@@ -87,7 +101,7 @@ function calculateMetrics(orders = []) {
     activeGrindingCount: grinding,
     readyToDispatchCount: packed,
     completedOrdersCount: delivered.length,
-    averagePrepMinutes: 18,
+    averagePrepMinutes,
   };
 }
 

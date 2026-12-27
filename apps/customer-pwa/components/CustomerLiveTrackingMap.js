@@ -33,21 +33,21 @@ export default function CustomerLiveTrackingMap({
   const millCoords = {
     lat: Number(rawMill.lat || 22.4385),
     lng: Number(rawMill.lng || 88.4022),
-    name: rawMill.name || order?.millName || "श्री राम आटा चक्की",
+    name: rawMill.name || order?.millName || (lang === "hi" ? "आटा चक्की" : "Flour Mill"),
   };
 
   const customerCoords = {
     lat: Number(order?.deliveryAddress?.lat || order?.customer?.lat || order?.customerLocation?.lat || 22.4435),
     lng: Number(order?.deliveryAddress?.lng || order?.customer?.lng || order?.customerLocation?.lng || 88.4128),
-    address: order?.deliveryAddress?.address || order?.customer?.address || "सोनारपुर, कोलकाता",
+    address: order?.deliveryAddress?.address || order?.customer?.address || (lang === "hi" ? "डिलीवरी पता" : "Delivery Address"),
   };
 
   const live = order?.liveTracking || {};
   const riderLat = live.riderLat ? Number(live.riderLat) : millCoords.lat;
   const riderLng = live.riderLng ? Number(live.riderLng) : millCoords.lng;
   const heading = Number(live.heading || 0);
-  const formattedDistance = live.formattedDistance || (lang === "en" ? "1.2 km away" : "1.2 किमी दूर");
-  const etaText = live.etaText || (lang === "en" ? "~5 mins" : "~5 मिनट");
+  const formattedDistance = live.formattedDistance || (lang === "en" ? "Calculating..." : "दूरी गणना...");
+  const etaText = live.etaText || (lang === "en" ? "Updating..." : "अपडेट हो रहा है...");
 
   // Telemetry health monitoring (detects if rider phone battery died or signal stopped)
   const lastPingStr = live.updatedAt || order?.dispatchedAt;

@@ -415,7 +415,7 @@ export default function ConsumerPwaHome() {
                 </h2>
                 <p className="text-xs text-stone-400" suppressHydrationWarning>
                   {lang === "hi"
-                    ? `${location?.name || "सोनारपुर"} के 5 km दायरे में 100% पारंपरिक पत्थर पिसाई`
+                    ? `${location?.name ? `${location.name} के` : "आपके क्षेत्र के"} 5 km दायरे में 100% पारंपरिक पत्थर पिसाई`
                     : `100% cold stone grinders within 5 km of ${location?.name || "your location"}`}
                 </p>
               </div>
@@ -489,7 +489,7 @@ export default function ConsumerPwaHome() {
 
                           <div className="flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-500/15 text-amber-300 text-xs font-black shrink-0 border border-amber-500/30">
                             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                            <span>{mill.rating || 4.9}</span>
+                            <span>{mill.rating || (lang === "hi" ? "नया" : "New")}</span>
                           </div>
                         </div>
 
@@ -507,7 +507,7 @@ export default function ConsumerPwaHome() {
                         <div className="flex flex-wrap items-center gap-2 text-[11px] mb-4">
                           <span className="px-2.5 py-1 rounded-lg bg-stone-950/80 text-stone-300 font-semibold border border-stone-800 flex items-center gap-1">
                             <Clock className="w-3 h-3 text-amber-400" />
-                            <span>{mill.eta || "30-40 min"} ETA</span>
+                            <span>{mill.eta ? `${mill.eta} ETA` : (lang === "hi" ? "ताज़ा पिसाई" : "Fresh Milling")}</span>
                           </span>
 
                           {mill.formattedDistance && (
@@ -622,8 +622,8 @@ export default function ConsumerPwaHome() {
           </div>
           <p className="text-[11px] text-stone-600 max-w-md mx-auto" suppressHydrationWarning>
             {lang === "hi"
-              ? "सोनारपुर (कोलकाता), गुरुग्राम एवं दिल्ली-एनसीआर के स्थानीय चक्की मालिकों और ग्राहकों को सीधा जोड़ने वाला हाइपर-लोकल डिलीवरी प्लेटफॉर्म।"
-              : "Hyper-local milling platform directly connecting local chakki owners to families in Sonarpur, Kolkata & Delhi-NCR."}
+              ? "स्थानीय चक्की मालिकों और परिवारों को सीधा जोड़ने वाला हाइपर-लोकल ताज़ा आटा डिलीवरी प्लेटफॉर्म।"
+              : "Hyper-local milling platform directly connecting neighborhood chakki owners to families."}
           </p>
           <div className="text-[10px] text-stone-600 pt-1">
             © 2026 Ladwan. All Rights Reserved.

@@ -55,7 +55,7 @@ function toRad(degrees) {
  * @param {number} distanceKm
  */
 export function formatDistance(distanceKm) {
-  if (distanceKm === undefined || distanceKm === null) return "1.2 km";
+  if (distanceKm === undefined || distanceKm === null) return "";
   if (distanceKm < 0.3) {
     return "0.4 km";
   }

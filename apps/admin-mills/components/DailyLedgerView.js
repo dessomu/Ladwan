@@ -46,17 +46,17 @@ export default function DailyLedgerView({
           </p>
         </div>
 
-        {/* Payout & Settlement Box */}
+        {/* Live Payment Collection Summary */}
         <div className="flex items-center gap-3 bg-stone-950 p-3 rounded-2xl border border-stone-800 self-stretch sm:self-auto">
           <div>
             <span className="text-[10px] text-stone-500 font-bold block uppercase">
               {t.settlementNotice}
             </span>
             <span className="text-sm font-bold text-emerald-400">
-              ₹5,120 {t.settledBadge}
+              ₹{onlineRevenue.toLocaleString("en-IN")} {t.settledBadge}
             </span>
             <span className="text-[10px] text-stone-400 ml-1 font-mono">
-              (₹1,720 {t.nextDayNotice})
+              (₹{codRevenue.toLocaleString("en-IN")} {t.nextDayNotice})
             </span>
           </div>
         </div>
