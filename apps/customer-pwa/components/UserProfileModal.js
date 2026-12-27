@@ -793,7 +793,7 @@ export default function UserProfileModal({
                             required
                             value={authName}
                             onChange={(e) => setAuthName(e.target.value)}
-                            placeholder={lang === "hi" ? "जैसे: राहुल शर्मा" : "e.g., Rahul Sharma"}
+                            placeholder={lang === "hi" ? "अपना पूरा नाम लिखें" : "Enter your full name"}
                             className="w-full bg-stone-900 border border-stone-800 focus:border-amber-500 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-100 placeholder-stone-500 outline-none transition-all"
                           />
                         </div>

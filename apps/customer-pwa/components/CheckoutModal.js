@@ -113,13 +113,9 @@ export default function CheckoutModal({
   const isConfirmMatch =
     !needsTypoConfirm || normalizeIndianMobile(confirmPhone) === phoneCheck.normalized;
 
-  // Mill Owner provides their QR Code in their profile (not text UPI ID)
-  const defaultFallbackQr = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
-    `upi://pay?pa=ladwanchakki@upi&pn=${encodeURIComponent(
-      selectedMill?.name || "Ladwan Chakki"
-    )}&am=${cartSummary.totalAmount}&cu=INR&tn=Ladwan%20Fresh%20Atta`
-  )}`;
-  const upiQrUrl = selectedMill?.upiQrUrl || defaultFallbackQr;
+  // Mill Owner provides their official UPI QR Code in their profile
+  const upiQrUrl = selectedMill?.upiQrUrl || "";
+  const hasMillUpiQr = Boolean(upiQrUrl);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -168,6 +164,15 @@ export default function CheckoutModal({
       return;
     }
 
+    if (paymentMethod === "upi" && !hasMillUpiQr) {
+      setErrorMsg(
+        lang === "hi"
+          ? "इस चक्की का UPI QR अभी उपलब्ध नहीं है। कृपया कैश ऑन डिलीवरी (COD) चुनें।"
+          : "This mill has not uploaded a UPI QR code yet. Please select Cash on Delivery (COD)."
+      );
+      return;
+    }
+
     if (paymentMethod === "upi" && !transactionRef.trim()) {
       setErrorMsg(
         lang === "hi"
@@ -199,7 +204,7 @@ export default function CheckoutModal({
     if (isOutOfDeliveryZone) {
       setErrorMsg(
         lang === "hi"
-          ? "क्षमा करें, आपका वर्तमान स्थान 5 किमी डिलीवरी क्षेत्र से बाहर है। कृपया सोनारपुर हब चुनें।"
+          ? "क्षमा करें, आपका वर्तमान स्थान चक्की के 5 किमी डिलीवरी क्षेत्र से बाहर है। कृपया नज़दीकी स्थान चुनें।"
           : "Delivery is unavailable at current location (outside 5 km radius). Please select a served area."
       );
       return;
@@ -244,8 +249,8 @@ export default function CheckoutModal({
         addressDetails: {
           address: fullAddress,
           area: currentLocation?.area || "",
-          city: currentLocation?.city || "Kolkata",
-          pincode: currentLocation?.pincode || "700150",
+          city: currentLocation?.city || "",
+          pincode: currentLocation?.pincode || "",
           instructions,
         },
         paymentMethod,
@@ -314,7 +319,7 @@ export default function CheckoutModal({
                   required
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder={lang === "hi" ? "उदा. राहुल शर्मा" : "e.g. Rahul Sharma"}
+                  placeholder={lang === "hi" ? "अपना पूरा नाम लिखें" : "Enter your full name"}
                   className="w-full px-3.5 py-2.5 bg-stone-950 border border-stone-800 rounded-xl text-stone-100 text-xs focus:outline-none focus:border-amber-500"
                 />
               </div>
@@ -498,7 +503,7 @@ export default function CheckoutModal({
                 required
                 value={addressLine}
                 onChange={(e) => setAddressLine(e.target.value)}
-                placeholder={lang === "hi" ? "सोनारपुर स्टेशन रोड, कोलकाता..." : "Station Road..."}
+                placeholder={lang === "hi" ? "मकान नं., गली / मोहल्ला..." : "House No., Street / Locality..."}
                 className="w-full px-3.5 py-2.5 bg-stone-950 border border-stone-800 rounded-xl text-stone-100 text-xs focus:outline-none focus:border-amber-500"
               />
             </div>
@@ -560,9 +565,12 @@ export default function CheckoutModal({
               {/* Option B: UPI QR Code Online */}
               <button
                 type="button"
-                onClick={() => setPaymentMethod("upi")}
+                disabled={!hasMillUpiQr}
+                onClick={() => hasMillUpiQr && setPaymentMethod("upi")}
                 className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between gap-2 transition-all ${
-                  paymentMethod === "upi"
+                  !hasMillUpiQr
+                    ? "bg-stone-950/40 border-stone-800/60 opacity-50 cursor-not-allowed"
+                    : paymentMethod === "upi"
                     ? "bg-amber-500/15 border-amber-500/60 shadow-lg shadow-amber-500/5 ring-1 ring-amber-500/40"
                     : "bg-stone-950/70 hover:bg-stone-800/60 border-stone-800"
                 }`}
@@ -571,7 +579,7 @@ export default function CheckoutModal({
                   <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
                     <QrCode className="w-4 h-4" />
                   </div>
-                  {paymentMethod === "upi" && (
+                  {paymentMethod === "upi" && hasMillUpiQr && (
                     <div className="w-5 h-5 rounded-full bg-amber-500 text-stone-950 flex items-center justify-center">
                       <Check className="w-3.5 h-3.5 stroke-[3]" />
                     </div>
@@ -582,14 +590,16 @@ export default function CheckoutModal({
                     {lang === "hi" ? "चक्की मालिक का UPI QR" : "Chakki UPI QR Pay"}
                   </div>
                   <div className="text-[10px] text-stone-400">
-                    {lang === "hi" ? "GPay / PhonePe / Paytm" : "Scan & Direct Pay"}
+                    {hasMillUpiQr
+                      ? (lang === "hi" ? "GPay / PhonePe / Paytm" : "Scan & Direct Pay")
+                      : (lang === "hi" ? "QR उपलब्ध नहीं • COD चुनें" : "QR not added • Use COD")}
                   </div>
                 </div>
               </button>
             </div>
 
-            {/* UPI QR Display Container (if UPI selected) */}
-            {paymentMethod === "upi" && (
+            {/* UPI QR Display Container (if UPI selected and mill has uploaded QR) */}
+            {paymentMethod === "upi" && hasMillUpiQr && (
               <div className="p-4 rounded-2xl bg-stone-950 border border-stone-800 space-y-3.5 animate-in fade-in duration-200">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-stone-200" suppressHydrationWarning>

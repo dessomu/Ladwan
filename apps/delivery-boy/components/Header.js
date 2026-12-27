@@ -1,11 +1,20 @@
 // apps/delivery-boy/components/Header.js
 "use client";
 
-import { Bike, Wifi, WifiOff, Globe, Lock, LogOut } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Bike, Wifi, WifiOff, Globe, Lock, LogOut, Download } from "lucide-react";
+import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
 
 export default function Header({ store }) {
   const { agentProfile, toggleOnlineStatus, toggleLang, lang, isFirebase } = store;
   const isOnline = agentProfile?.isOnline !== false;
+  const [hasMounted, setHasMounted] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    queueMicrotask(() => setHasMounted(true));
+    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-xl border-b border-slate-800/60 px-4 py-3">
@@ -31,6 +40,25 @@ export default function Header({ store }) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {/* Persistent PWA Download Button (visible in browser mode) */}
+          {hasMounted && !isStandalone && (
+            <button
+              type="button"
+              onClick={triggerPwaInstallOrGuide}
+              aria-label={lang === "hi" ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
+              title={lang === "hi" ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
+              className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-[11px] shadow-md shadow-blue-900/30 transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span className="hidden sm:inline" suppressHydrationWarning>
+                {lang === "hi" ? "ऐप डाउनलोड" : "Install App"}
+              </span>
+              <span className="sm:hidden" suppressHydrationWarning>
+                {lang === "hi" ? "ऐप" : "App"}
+              </span>
+            </button>
+          )}
+
           {/* Lang toggle */}
           <button
             onClick={toggleLang}
