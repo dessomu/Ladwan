@@ -72,7 +72,7 @@ export default function PwaManager({ lang = "hi" }) {
         <div
           role="region"
           aria-label={lang === "en" ? "App download banner" : "ऐप डाउनलोड बैनर"}
-          className="bg-gradient-to-r from-amber-400 via-amber-400 to-amber-500 text-stone-950 px-3.5 py-2 flex items-center justify-between gap-2 shadow-lg sticky top-0 z-50 border-b border-amber-300/60"
+          className="bg-gradient-to-r from-amber-400 via-amber-400 to-amber-500 text-stone-950 px-3.5 py-2 flex items-center justify-between gap-2 shadow-lg relative z-40 border-b border-amber-300/60"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-stone-950/15 flex items-center justify-center flex-shrink-0">
