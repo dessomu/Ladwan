@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/authContext";
 import { translations } from "@/lib/translations";
 import { validateIndianMobile } from "@ladwan/database/schemas";
-import OfflineNotice from "@/components/OfflineNotice";
+import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
+import PwaManager from "@/components/PwaManager";
 import {
   Wheat,
   Store,
@@ -22,6 +23,7 @@ import {
   AlertCircle,
   Check,
   Crosshair,
+  Download,
 } from "lucide-react";
 
 export default function LoginPage() {
@@ -39,6 +41,13 @@ export default function LoginPage() {
   const [activeTab, setActiveTab] = useState("login"); // "login" | "signup"
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState("");
+  const [hasMounted, setHasMounted] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    queueMicrotask(() => setHasMounted(true));
+    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+  }, []);
 
   // Login form state
   const [loginEmail, setLoginEmail] = useState("");
@@ -215,8 +224,8 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col justify-between relative overflow-hidden">
-      {/* Graceful Network Offline Notice */}
-      <OfflineNotice lang={lang} />
+      {/* PWA Network & Mobile Install Controller */}
+      <PwaManager lang={lang} hasBottomNav={false} />
 
       {/* Background ambient decorative glows */}
       <div className="absolute -top-40 -left-40 w-96 h-96 bg-amber-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -240,6 +249,19 @@ export default function LoginPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Persistent PWA Download Button (visible in browser mode) */}
+          {hasMounted && !isStandalone && (
+            <button
+              type="button"
+              onClick={triggerPwaInstallOrGuide}
+              aria-label={lang === "hi" ? "लाडवां चक्की ऐप डाउनलोड करें" : "Download Ladwan Chakki App"}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold shadow-md shadow-amber-500/20 transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span>{lang === "hi" ? "ऐप डाउनलोड करें" : "Install App"}</span>
+            </button>
+          )}
+
           {/* Language Switch */}
           <button
             type="button"

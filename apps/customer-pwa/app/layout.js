@@ -1,4 +1,5 @@
 import { Outfit } from "next/font/google";
+import { PWA_EARLY_CAPTURE_SCRIPT } from "@ladwan/database/pwa";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -37,6 +38,9 @@ export default function RootLayout({ children }) {
       className={`${outfit.variable} h-full antialiased dark`}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PWA_EARLY_CAPTURE_SCRIPT }} />
+      </head>
       <body
         className="min-h-full flex flex-col bg-stone-950 text-stone-100 font-sans selection:bg-amber-500 selection:text-stone-950"
         suppressHydrationWarning

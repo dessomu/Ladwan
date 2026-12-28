@@ -13,7 +13,9 @@ import {
   X,
   Sparkles,
   LogOut,
+  Download,
 } from "lucide-react";
+import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
 
 const SEARCH_TICKER_ITEMS = [
   { hi: "ताज़ा चक्की आटा", en: "Fresh Stone Chakki Atta" },
@@ -76,6 +78,13 @@ export default function Header({
   // Continuous vertical column ticker - Myntra style
   const [tickerIndex, setTickerIndex] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(true);
+  const [hasMounted, setHasMounted] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    queueMicrotask(() => setHasMounted(true));
+    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+  }, []);
 
   // Auto-advance ticker index every 2800ms
   useEffect(() => {
@@ -216,8 +225,27 @@ export default function Header({
           </div>
         )}
 
-        {/* RIGHT COLUMN: Assigned Mill, Live Order, Personalized Profile & Blinkit Cart Button */}
+        {/* RIGHT COLUMN: Install Pill, Assigned Mill, Live Order, Personalized Profile & Blinkit Cart Button */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* Persistent PWA Download Button (visible in browser mode) */}
+          {hasMounted && !isStandalone && (
+            <button
+              type="button"
+              onClick={triggerPwaInstallOrGuide}
+              aria-label={lang === "hi" ? "लाडवां ऐप डाउनलोड करें" : "Download Ladwan App"}
+              title={lang === "hi" ? "लाडवां ऐप डाउनलोड करें" : "Download Ladwan App"}
+              className="min-h-[36px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-[11px] sm:text-xs shadow-md shadow-amber-500/20 transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span className="hidden sm:inline" suppressHydrationWarning>
+                {lang === "hi" ? "ऐप डाउनलोड" : "Install App"}
+              </span>
+              <span className="sm:hidden" suppressHydrationWarning>
+                {lang === "hi" ? "ऐप" : "App"}
+              </span>
+            </button>
+          )}
+
           {/* Assigned Mill Quick Pill (Desktop / Tablet) */}
           {selectedMill && (
             <button

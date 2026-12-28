@@ -17,9 +17,11 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  Download,
 } from "lucide-react";
 import { validateIndianMobile } from "@ladwan/database/schemas";
 import { validateRiderPin } from "@ladwan/database/pinAuth";
+import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
 
 export default function RiderAuthView({ store }) {
   const { lang, toggleLang, loginRider, registerRider } = store;
@@ -46,6 +48,13 @@ export default function RiderAuthView({ store }) {
   const [hubLat, setHubLat] = useState("22.4395");
   const [hubLng, setHubLng] = useState("88.4050");
   const [detectingGps, setDetectingGps] = useState(false);
+  const [hasMounted, setHasMounted] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    queueMicrotask(() => setHasMounted(true));
+    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+  }, []);
 
   const isHindi = lang === "hi";
 
@@ -172,8 +181,21 @@ export default function RiderAuthView({ store }) {
 
   return (
     <div className="min-h-screen flex flex-col justify-center px-4 py-8 max-w-md mx-auto animate-in fade-in duration-300">
-      {/* Language Switch */}
-      <div className="flex justify-end mb-4">
+      {/* Top Action Bar: Install App + Language Switch */}
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <div>
+          {hasMounted && !isStandalone && (
+            <button
+              type="button"
+              onClick={triggerPwaInstallOrGuide}
+              aria-label={isHindi ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-lg shadow-blue-900/30 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span>{isHindi ? "राइडर ऐप डाउनलोड करें" : "Install Rider App"}</span>
+            </button>
+          )}
+        </div>
         <button
           type="button"
           onClick={toggleLang}

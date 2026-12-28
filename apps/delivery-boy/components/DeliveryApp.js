@@ -56,6 +56,7 @@ export default function DeliveryApp() {
       <>
         <OfflineNotice lang={store.lang} />
         <RiderAuthView store={store} />
+        <PWAInstallBanner lang={store.lang} hasBottomNav={false} />
       </>
     );
   }
@@ -65,6 +66,7 @@ export default function DeliveryApp() {
       <>
         <OfflineNotice lang={store.lang} />
         <RiderPinGate store={store} />
+        <PWAInstallBanner lang={store.lang} hasBottomNav={false} />
       </>
     );
   }
