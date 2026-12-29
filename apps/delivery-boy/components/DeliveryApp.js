@@ -108,9 +108,9 @@ export default function DeliveryApp() {
             <span className="text-slate-500 text-[11px] hidden sm:inline">PWA v1.0</span>
           </div>
           <div className="flex items-center gap-3 text-[11px] text-slate-400" suppressHydrationWarning>
-            <span>{store.lang === "hi" ? "हेल्पलाइन: 1800-LADWAN" : "Partner Helpline: 1800-LADWAN"}</span>
+            <span>{store.agentProfile?.operationalArea || (store.lang === "hi" ? "स्थानीय सेवा क्षेत्र" : "Local Service Area")}</span>
             <span className="text-slate-700">•</span>
-            <span>{store.lang === "hi" ? "सोनारपुर हब" : "Sonarpur Hub"}</span>
+            <span>{store.lang === "hi" ? "ताज़ा आटा डिलीवरी" : "Fresh Atta Delivery"}</span>
           </div>
         </div>
       </footer>

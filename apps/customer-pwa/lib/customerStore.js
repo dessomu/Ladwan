@@ -764,7 +764,7 @@ export function useCustomerStore() {
       if (isOutOfDeliveryZone) {
         throw new Error(
           lang === "hi"
-            ? "क्षमा करें, आपका वर्तमान पता चक्की की डिलीवरी सीमा (5 किमी) से बाहर है। कृपया सोनारपुर या सेवा क्षेत्र चुनें।"
+            ? "क्षमा करें, आपका वर्तमान पता चक्की की डिलीवरी सीमा (5 किमी) से बाहर है। कृपया नज़दीकी सेवा क्षेत्र चुनें।"
             : "Delivery unavailable: address is outside the chakki delivery radius (5 km). Please select a served location."
         );
       }

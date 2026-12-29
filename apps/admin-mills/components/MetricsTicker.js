@@ -120,9 +120,11 @@ export default function MetricsTicker({
           </div>
           <div className="mt-2 flex items-baseline gap-1">
             <span className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              {metrics.averagePrepMinutes}
+              {metrics.averagePrepMinutes != null ? metrics.averagePrepMinutes : "—"}
             </span>
-            <span className="text-xs font-semibold text-sky-400">{t.metricMinutes}</span>
+            {metrics.averagePrepMinutes != null && (
+              <span className="text-xs font-semibold text-sky-400">{t.metricMinutes}</span>
+            )}
           </div>
           <p className="mt-1 text-[10px] text-stone-500">{t.metricHandoverTime}</p>
         </div>

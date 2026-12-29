@@ -343,7 +343,7 @@ export default function RiderAuthView({ store }) {
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+91 98000 11111"
+                  placeholder={isHindi ? "10 अंकों का मोबाइल नंबर" : "10-digit mobile number"}
                   required
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
                 />
@@ -375,7 +375,7 @@ export default function RiderAuthView({ store }) {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="raju@gmail.com"
+                  placeholder="rider@example.com"
                   required
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
                 />
@@ -466,7 +466,7 @@ export default function RiderAuthView({ store }) {
                   type="text"
                   value={hubArea}
                   onChange={(e) => setHubArea(e.target.value)}
-                  placeholder="e.g. Sonarpur Hub, Kolkata"
+                  placeholder={isHindi ? "जैसे: स्थानीय इलाका / शहर" : "e.g. Local Delivery Area / City"}
                   className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
                 />
               </div>

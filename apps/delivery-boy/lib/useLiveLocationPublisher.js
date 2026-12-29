@@ -14,9 +14,9 @@ import {
 } from "@ladwan/database/geo";
 import { updateOrderLiveTracking } from "@ladwan/database/firestore";
 
-// Canonical Kolkata/Sonarpur coordinates for fallback
-const DEFAULT_MILL_COORDS = { lat: 22.4385, lng: 88.4022, name: "श्री राम आटा चक्की" };
-const DEFAULT_CUST_COORDS = { lat: 22.4435, lng: 88.4128, address: "स्टेशन रोड, सोनारपुर" };
+// Coordinate fallbacks when mill or customer coordinates are missing
+const DEFAULT_MILL_COORDS = { lat: 22.4385, lng: 88.4022, name: "आटा चक्की" };
+const DEFAULT_CUST_COORDS = { lat: 22.4435, lng: 88.4128, address: "ग्राहक पता" };
 
 export function useLiveLocationPublisher({
   orderId,

@@ -321,12 +321,12 @@ export default function MillProfileModal({
 
           <div>
             <label className="block text-xs font-medium text-stone-300 mb-1">
-              {activeT.millEnglishNameLabel || "English Name (e.g. Shree Ram Flour Mill)"}
+              {activeT.millEnglishNameLabel || "English Name (e.g. Pure Flour Mill)"}
             </label>
             <input
               type="text"
               value={formData.englishName}
-              placeholder={activeT.millEnglishNamePlaceholder || "e.g. Shree Ram Flour Mill"}
+              placeholder={activeT.millEnglishNamePlaceholder || "e.g. Pure Flour Mill"}
               onChange={(e) => setFormData({ ...formData, englishName: e.target.value })}
               className="w-full bg-stone-950 border border-stone-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
             />

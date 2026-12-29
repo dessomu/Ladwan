@@ -50,7 +50,7 @@ export default function ProfileView({ store }) {
   const [name, setName] = useState(agentProfile?.name || "");
   const [englishName, setEnglishName] = useState(agentProfile?.englishName || "");
   const [phone, setPhone] = useState(agentProfile?.phone || "");
-  const [operationalArea, setOperationalArea] = useState(agentProfile?.operationalArea || "Sonarpur Hub");
+  const [operationalArea, setOperationalArea] = useState(agentProfile?.operationalArea || "");
   const [currentLat, setCurrentLat] = useState(String(agentProfile?.currentLat || 22.4395));
   const [currentLng, setCurrentLng] = useState(String(agentProfile?.currentLng || 88.4050));
   const [operationalRadiusKm, setOperationalRadiusKm] = useState(Number(agentProfile?.operationalRadiusKm || 8));
@@ -129,7 +129,7 @@ export default function ProfileView({ store }) {
       name: name.trim().replace(/[<>]/g, "") || agentProfile?.name,
       englishName: englishName.trim().replace(/[<>]/g, "") || agentProfile?.englishName,
       phone: phoneCheck.normalized,
-      operationalArea: operationalArea.trim().replace(/[<>]/g, "") || "Sonarpur Hub",
+      operationalArea: operationalArea.trim().replace(/[<>]/g, ""),
       currentLat: validLat,
       currentLng: validLng,
       operationalRadiusKm: validRadius,
@@ -342,7 +342,7 @@ export default function ProfileView({ store }) {
                 value={operationalArea}
                 onChange={(e) => setOperationalArea(e.target.value)}
                 className="w-full bg-slate-950/60 border border-slate-700/60 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500/50"
-                placeholder="e.g. Sonarpur Hub, Kolkata"
+                placeholder={lang === "hi" ? "जैसे: स्थानीय इलाका / शहर" : "e.g. Local Delivery Area / City"}
               />
             </div>
 
