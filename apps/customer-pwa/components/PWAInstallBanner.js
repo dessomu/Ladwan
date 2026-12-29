@@ -1,4 +1,4 @@
-// apps/customer-pwa/components/PWAInstallBanner.js - Cross-browser Home Screen Install Prompt & Guide
+// apps/customer-pwa/components/PWAInstallBanner.js - Unified Cross-browser Home Screen Install Prompt & Modal
 "use client";
 
 import { useState, useEffect } from "react";
@@ -72,7 +72,10 @@ export default function PWAInstallBanner({ lang = "hi" }) {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 flex items-center justify-center text-stone-950 font-black text-lg shrink-0 shadow-md" aria-hidden="true">
+              <div
+                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 flex items-center justify-center text-stone-950 font-black text-lg shrink-0 shadow-md"
+                aria-hidden="true"
+              >
                 ला
               </div>
               <div className="min-w-0">

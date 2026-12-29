@@ -1,4 +1,4 @@
-// apps/delivery-boy/components/PWAInstallBanner.js - Cross-browser Rider Install Prompt & Guide
+// apps/delivery-boy/components/PWAInstallBanner.js - Unified Cross-browser Rider Install Prompt & Modal
 "use client";
 
 import { useState, useEffect } from "react";
@@ -73,13 +73,16 @@ export default function PWAInstallBanner({ lang = "hi", hasBottomNav = true }) {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center text-white shrink-0 shadow-md" aria-hidden="true">
+              <div
+                className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center text-white shrink-0 shadow-md"
+                aria-hidden="true"
+              >
                 <Bike className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-white flex items-center gap-1.5">
                   <span className="truncate">
-                    {lang === "hi" ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
+                    {lang === "hi" ? "लाडवां राइडर ऐप डाउनलोड करें" : "Download Rider App"}
                   </span>
                   <span className="text-[9px] px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-200 font-bold border border-blue-500/30 shrink-0">
                     PWA

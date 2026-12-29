@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Download, X, Smartphone, CheckCircle2 } from "lucide-react";
+import { Download, X, Smartphone, CheckCircle2, Store } from "lucide-react";
 import {
   subscribePwaState,
   triggerPwaInstallOrGuide,
@@ -12,7 +12,7 @@ import OfflineNotice from "./OfflineNotice";
 
 const DISMISS_KEY = "ladwan_admin_pwa_dismissed";
 
-export default function PwaManager({ lang = "hi" }) {
+export default function PwaManager({ lang = "hi", hasBottomNav = true }) {
   const [hasMounted, setHasMounted] = useState(false);
   const [pwaState, setPwaState] = useState({
     hasNativePrompt: false,
@@ -61,54 +61,64 @@ export default function PwaManager({ lang = "hi" }) {
 
   const showBanner = hasMounted && !pwaState.isStandalone && !dismissed;
   const guide = guidePlatform ? getPwaInstallSteps(lang, guidePlatform) : null;
+  const bottomPosClass = hasBottomNav ? "bottom-20 sm:bottom-4" : "bottom-4";
 
   return (
     <>
       {/* 1. Graceful Network Offline Notice */}
       <OfflineNotice lang={lang} />
 
-      {/* 2. Prominent Browser Download / Install App Bar (visible across all browsers when not standalone) */}
+      {/* 2. Unified Floating Download App Card (Matches Customer & Rider PWAs) */}
       {showBanner && (
         <div
           role="region"
           aria-label={lang === "en" ? "App download banner" : "ऐप डाउनलोड बैनर"}
-          className="bg-gradient-to-r from-amber-400 via-amber-400 to-amber-500 text-stone-950 px-3.5 py-2 flex items-center justify-between gap-2 shadow-lg relative z-40 border-b border-amber-300/60"
+          className={`fixed ${bottomPosClass} left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-40 bg-stone-900/95 border border-amber-400/60 rounded-2xl p-3.5 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-300`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-stone-950/15 flex items-center justify-center flex-shrink-0">
-              <Smartphone className="w-4 h-4 text-stone-950" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 flex items-center justify-center text-stone-950 font-black shrink-0 shadow-md"
+                aria-hidden="true"
+              >
+                <Store className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-stone-100 flex items-center gap-1.5">
+                  <span className="truncate">
+                    {lang === "en" ? "Download Chakki App" : "लाडवां चक्की ऐप डाउनलोड करें"}
+                  </span>
+                  <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-bold shrink-0">
+                    PWA
+                  </span>
+                </div>
+                <div className="text-[11px] text-stone-300 truncate">
+                  {lang === "en"
+                    ? "Install on home screen for instant order alerts"
+                    : "होम स्क्रीन पर जोड़ें • तुरंत आर्डर अलर्ट पाएं"}
+                </div>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-extrabold leading-tight truncate text-stone-950">
-                {lang === "en" ? "Download Ladwan Chakki App" : "लाडवां चक्की ऐप डाउनलोड करें"}
-              </p>
-              <p className="text-[11px] text-stone-900 font-semibold truncate">
-                {lang === "en"
-                  ? "Install on home screen for instant order alerts"
-                  : "होम स्क्रीन पर जोड़ें • तुरंत आर्डर अलर्ट पाएं"}
-              </p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button
-              type="button"
-              onClick={triggerPwaInstallOrGuide}
-              aria-label={lang === "en" ? "Install Ladwan Chakki App" : "लाडवां चक्की ऐप डाउनलोड करें"}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-stone-950 hover:bg-stone-900 text-amber-400 font-extrabold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-950 focus-visible:ring-offset-1 focus-visible:ring-offset-amber-400"
-            >
-              <Download className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{lang === "en" ? "Install App" : "ऐप डाउनलोड"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDismiss}
-              className="w-9 h-9 flex items-center justify-center text-stone-950/80 hover:text-stone-950 hover:bg-stone-950/15 rounded-lg cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-950"
-              aria-label={lang === "en" ? "Dismiss app download banner" : "डाउनलोड बैनर बंद करें"}
-              title={lang === "en" ? "Dismiss" : "बंद करें"}
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={triggerPwaInstallOrGuide}
+                aria-label={lang === "en" ? "Download Ladwan Chakki App" : "लाडवां चक्की ऐप डाउनलोड करें"}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-xs flex items-center gap-1 shadow-md transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                <span>{lang === "en" ? "Install" : "डाउनलोड"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDismiss}
+                className="w-9 h-9 rounded-xl bg-stone-800 text-stone-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                aria-label={lang === "en" ? "Dismiss app download banner" : "डाउनलोड बैनर बंद करें"}
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
       )}

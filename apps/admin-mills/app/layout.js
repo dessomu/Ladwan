@@ -37,6 +37,7 @@ export const viewport = {
 
 
 import { AuthProvider } from "@/lib/authContext";
+import { PWA_EARLY_CAPTURE_SCRIPT } from "@ladwan/database/pwa";
 
 export default function RootLayout({ children }) {
   return (
@@ -44,6 +45,9 @@ export default function RootLayout({ children }) {
       lang="en"
       className={`${outfit.variable} h-full antialiased font-sans`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PWA_EARLY_CAPTURE_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col bg-stone-900 text-stone-100 selection:bg-amber-500 selection:text-stone-950">
         <AuthProvider>
           {children}

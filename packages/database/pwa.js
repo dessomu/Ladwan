@@ -1,9 +1,38 @@
 // packages/database/pwa.js
 // Centralized, framework-free PWA detection, service worker registration,
-// beforeinstallprompt capture, and cross-browser manual install guidance.
+// early <head> beforeinstallprompt capture, and cross-browser install guidance.
 
 const GLOBAL_KEY = "__ladwanPwaController_v1";
+const EARLY_PROMPT_KEY = "__ladwanEarlyPrompt";
+const EARLY_INSTALLED_KEY = "__ladwanAppInstalled";
 const GUIDE_EVENT = "ladwan:open-pwa-guide";
+
+// Synchronous inline script injected in <head> of every app's RootLayout
+// so beforeinstallprompt is captured at t=0ms even before React hydration or auth redirects.
+export const PWA_EARLY_CAPTURE_SCRIPT = `(function(){
+  if (typeof window === "undefined") return;
+  window.${EARLY_PROMPT_KEY} = window.${EARLY_PROMPT_KEY} || null;
+  if (!window.__ladwanPromptListenerAttached) {
+    window.__ladwanPromptListenerAttached = true;
+    window.addEventListener("beforeinstallprompt", function(e) {
+      e.preventDefault();
+      window.${EARLY_PROMPT_KEY} = e;
+      if (typeof window.__ladwanOnPromptCaptured === "function") {
+        window.__ladwanOnPromptCaptured(e);
+      }
+    });
+    window.addEventListener("appinstalled", function() {
+      window.${EARLY_PROMPT_KEY} = null;
+      window.${EARLY_INSTALLED_KEY} = true;
+      if (typeof window.__ladwanOnAppInstalled === "function") {
+        window.__ladwanOnAppInstalled();
+      }
+    });
+  }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(function(){});
+  }
+})();`;
 
 export function isPwaStandalone() {
   if (typeof window === "undefined") return false;
@@ -36,13 +65,20 @@ function getController() {
   if (typeof window === "undefined") return null;
 
   if (window[GLOBAL_KEY]) {
-    return window[GLOBAL_KEY];
+    const existing = window[GLOBAL_KEY];
+    if (!existing.deferredPrompt && window[EARLY_PROMPT_KEY]) {
+      existing.deferredPrompt = window[EARLY_PROMPT_KEY];
+    }
+    if (window[EARLY_INSTALLED_KEY]) {
+      existing.isStandalone = true;
+    }
+    return existing;
   }
 
   const listeners = new Set();
   const ctrl = {
-    deferredPrompt: null,
-    isStandalone: isPwaStandalone(),
+    deferredPrompt: window[EARLY_PROMPT_KEY] || null,
+    isStandalone: isPwaStandalone() || Boolean(window[EARLY_INSTALLED_KEY]),
     platformInfo: detectPwaPlatform(),
     swRegistered: false,
     listeners,
@@ -50,7 +86,7 @@ function getController() {
 
   const notify = () => {
     const snapshot = {
-      hasNativePrompt: Boolean(ctrl.deferredPrompt),
+      hasNativePrompt: Boolean(ctrl.deferredPrompt || window[EARLY_PROMPT_KEY]),
       isStandalone: ctrl.isStandalone,
       platform: ctrl.platformInfo.platform,
       platformInfo: ctrl.platformInfo,
@@ -62,25 +98,41 @@ function getController() {
     });
   };
 
-  // Register Service Worker once
+  // Register Service Worker if early script didn't already
   if ("serviceWorker" in navigator && !ctrl.swRegistered) {
     ctrl.swRegistered = true;
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
 
-  // Capture Chrome / Edge / Android native install prompt
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
+  // Bridge early <head> listener callbacks into React state
+  window.__ladwanOnPromptCaptured = (e) => {
     ctrl.deferredPrompt = e;
     notify();
-  });
+  };
 
-  // Hide install UI automatically once installed
-  window.addEventListener("appinstalled", () => {
+  window.__ladwanOnAppInstalled = () => {
     ctrl.deferredPrompt = null;
+    window[EARLY_PROMPT_KEY] = null;
     ctrl.isStandalone = true;
     notify();
-  });
+  };
+
+  // Backup listener if inline script wasn't present on an old cached page
+  if (!window.__ladwanPromptListenerAttached) {
+    window.__ladwanPromptListenerAttached = true;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      window[EARLY_PROMPT_KEY] = e;
+      ctrl.deferredPrompt = e;
+      notify();
+    });
+    window.addEventListener("appinstalled", () => {
+      ctrl.deferredPrompt = null;
+      window[EARLY_PROMPT_KEY] = null;
+      ctrl.isStandalone = true;
+      notify();
+    });
+  }
 
   // React to display-mode transitions
   try {
@@ -89,6 +141,7 @@ function getController() {
       if (ev.matches) {
         ctrl.isStandalone = true;
         ctrl.deferredPrompt = null;
+        window[EARLY_PROMPT_KEY] = null;
         notify();
       }
     });
@@ -105,7 +158,7 @@ export function subscribePwaState(listener) {
 
   ctrl.listeners.add(listener);
   listener({
-    hasNativePrompt: Boolean(ctrl.deferredPrompt),
+    hasNativePrompt: Boolean(ctrl.deferredPrompt || window[EARLY_PROMPT_KEY]),
     isStandalone: ctrl.isStandalone,
     platform: ctrl.platformInfo.platform,
     platformInfo: ctrl.platformInfo,
@@ -133,23 +186,58 @@ export function subscribeOpenPwaGuide(listener) {
   return () => window.removeEventListener(GUIDE_EVENT, handler);
 }
 
+async function waitForNativePromptIfPending(ctrl, timeoutMs = 1000) {
+  if (ctrl.deferredPrompt || window[EARLY_PROMPT_KEY]) {
+    return ctrl.deferredPrompt || window[EARLY_PROMPT_KEY];
+  }
+  if (ctrl.platformInfo.isIOS || ctrl.platformInfo.isSafari) return null;
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (promptEv) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      unsub();
+      resolve(promptEv || null);
+    };
+
+    const unsub = subscribePwaState((snap) => {
+      if (snap.hasNativePrompt) {
+        done(ctrl.deferredPrompt || window[EARLY_PROMPT_KEY]);
+      }
+    });
+
+    // Nudge serviceWorker ready check while waiting briefly
+    navigator.serviceWorker?.ready?.catch(() => {});
+    const timer = setTimeout(() => done(null), timeoutMs);
+  });
+}
+
 export async function triggerPwaInstallOrGuide() {
   const ctrl = getController();
   if (!ctrl) return { outcome: "unavailable" };
 
-  if (ctrl.deferredPrompt) {
+  const promptEvent =
+    ctrl.deferredPrompt ||
+    window[EARLY_PROMPT_KEY] ||
+    (await waitForNativePromptIfPending(ctrl));
+
+  if (promptEvent) {
     try {
-      ctrl.deferredPrompt.prompt();
-      const choice = await ctrl.deferredPrompt.userChoice;
+      promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
       const outcome = choice?.outcome || "dismissed";
       if (outcome === "accepted") {
         ctrl.isStandalone = true;
       }
       ctrl.deferredPrompt = null;
+      window[EARLY_PROMPT_KEY] = null;
       ctrl.notify();
       return { outcome, platform: ctrl.platformInfo.platform };
     } catch {
       ctrl.deferredPrompt = null;
+      window[EARLY_PROMPT_KEY] = null;
       ctrl.notify();
     }
   }

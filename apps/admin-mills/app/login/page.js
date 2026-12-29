@@ -225,7 +225,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100 flex flex-col justify-between relative overflow-hidden">
       {/* PWA Network & Mobile Install Controller */}
-      <PwaManager lang={lang} />
+      <PwaManager lang={lang} hasBottomNav={false} />
 
       {/* Background ambient decorative glows */}
       <div className="absolute -top-40 -left-40 w-96 h-96 bg-amber-600/10 rounded-full blur-3xl pointer-events-none" />

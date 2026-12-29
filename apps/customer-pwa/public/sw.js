@@ -1,6 +1,6 @@
 // apps/customer-pwa/public/sw.js - Lightweight PWA Service Worker
-const CACHE_NAME = "ladwan-customer-pwa-v1";
-const STATIC_ASSETS = ["/", "/manifest.json", "/icon.svg"];
+const CACHE_NAME = "ladwan-customer-pwa-v2";
+const STATIC_ASSETS = ["/", "/manifest.json", "/icon.svg", "/icon-192x192.png", "/icon-512x512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

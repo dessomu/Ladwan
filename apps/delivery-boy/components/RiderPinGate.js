@@ -14,8 +14,10 @@ import {
   Delete,
   Clock,
   Bike,
+  Download,
 } from "lucide-react";
 import { getPinLockoutState, validateRiderPin } from "@ladwan/database/pinAuth";
+import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
 
 function formatCooldown(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -53,7 +55,14 @@ export default function RiderPinGate({ store }) {
   const [resetConfirmPin, setResetConfirmPin] = useState("");
 
   const [nowMs, setNowMs] = useState(0);
+  const [hasMounted, setHasMounted] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
   const lockout = getPinLockoutState(currentPinAttempts || {}, nowMs || 0);
+
+  useEffect(() => {
+    queueMicrotask(() => setHasMounted(true));
+    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+  }, []);
 
   useEffect(() => {
     const updateTime = () => setNowMs(Date.now());
@@ -175,19 +184,32 @@ export default function RiderPinGate({ store }) {
 
   return (
     <div className="min-h-screen flex flex-col justify-center px-4 py-6 max-w-md mx-auto animate-in fade-in duration-200">
-      {/* Language Switch */}
-      <div className="flex justify-between items-center mb-4">
+      {/* Top Bar: Security Badge, Install App & Language Switch */}
+      <div className="flex justify-between items-center gap-2 mb-4">
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/25 text-[11px] font-bold text-blue-400">
-          <ShieldCheck className="w-3.5 h-3.5" />
+          <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{isHindi ? "सुरक्षा गेट" : "Security Gate"}</span>
         </span>
-        <button
-          type="button"
-          onClick={toggleLang}
-          className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300 font-bold hover:border-slate-700 active:scale-95 transition-all"
-        >
-          {isHindi ? "English" : "हिंदी"}
-        </button>
+        <div className="flex items-center gap-2">
+          {hasMounted && !isStandalone && (
+            <button
+              type="button"
+              onClick={triggerPwaInstallOrGuide}
+              aria-label={isHindi ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
+              className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-extrabold shadow-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Download className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+              <span>{isHindi ? "ऐप डाउनलोड" : "Install App"}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300 font-bold hover:border-slate-700 active:scale-95 transition-all"
+          >
+            {isHindi ? "English" : "हिंदी"}
+          </button>
+        </div>
       </div>
 
       {/* Card */}
