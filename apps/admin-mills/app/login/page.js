@@ -240,9 +240,9 @@ export default function LoginPage() {
           </div>
           <div>
             <h1 className="font-bold text-sm tracking-tight text-stone-100 flex items-center gap-1.5">
-              <span>लाडवां</span>
+              <span>Chakki</span>
               <span className="text-amber-400 font-semibold text-xs px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30">
-                CHAKKI ADMIN
+                MILL OWNER
               </span>
             </h1>
           </div>
@@ -254,7 +254,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={triggerPwaInstallOrGuide}
-              aria-label={lang === "hi" ? "लाडवां चक्की ऐप डाउनलोड करें" : "Download Ladwan Chakki App"}
+              aria-label={lang === "hi" ? "Chakki ऐप डाउनलोड करें" : "Download Chakki App"}
               className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold shadow-md shadow-amber-500/20 transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />

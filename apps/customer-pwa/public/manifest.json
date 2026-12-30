@@ -1,14 +1,15 @@
 {
   "id": "/",
-  "name": "लाडवां - ताज़ा आटा चक्की (Ladwan)",
-  "short_name": "लाडवां आटा",
-  "description": "हाइपर-लोकल पारंपरिक पत्थर-पिसा शुद्ध आटा डिलीवरी नेटवर्क • No Warehouse Storage",
+  "name": "Ladwan",
+  "short_name": "Ladwan",
+  "description": "Fresh stone-ground whole wheat & millet atta delivered direct from neighborhood chakkis.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0c0a09",
   "theme_color": "#1c1917",
+  "lang": "en",
   "icons": [
     {
       "src": "/icon.svg",
@@ -29,7 +30,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icon-512x512.png",
+      "src": "/icon-maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

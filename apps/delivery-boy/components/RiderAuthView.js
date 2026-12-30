@@ -188,11 +188,11 @@ export default function RiderAuthView({ store }) {
             <button
               type="button"
               onClick={triggerPwaInstallOrGuide}
-              aria-label={isHindi ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
+              aria-label={isHindi ? "Delivery ऐप डाउनलोड करें" : "Download Delivery App"}
               className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-lg shadow-blue-900/30 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-              <span>{isHindi ? "राइडर ऐप डाउनलोड करें" : "Install Rider App"}</span>
+              <span>{isHindi ? "Delivery ऐप डाउनलोड करें" : "Install Delivery App"}</span>
             </button>
           )}
         </div>
@@ -211,7 +211,7 @@ export default function RiderAuthView({ store }) {
           <Bike className="w-8 h-8 text-white" />
         </div>
         <h1 className="text-2xl font-black text-white tracking-tight" suppressHydrationWarning>
-          {isHindi ? "लाडवां डिलीवरी पार्टनर" : "Ladwan Delivery Partner"}
+          Delivery
         </h1>
         <p className="text-xs text-slate-400 font-medium" suppressHydrationWarning>
           {isHindi

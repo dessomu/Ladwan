@@ -7,13 +7,13 @@ const outfit = Outfit({
 });
 
 export const metadata = {
-  title: "लाडवां चक्की एडमिन | Ladwan Chakki Owner Portal",
-  description: "Live Rate Board, Duty Status & Order Management for Local Flour Mills (Atta Chakkis)",
+  title: "Chakki — Mill Owner Portal",
+  description: "Live Rate Board, Duty Status & Order Management for Local Flour Mills",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "लाडवां चक्की",
+    title: "Chakki",
   },
   icons: {
     icon: [

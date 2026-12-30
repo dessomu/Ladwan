@@ -81,8 +81,8 @@ export default function Header({
               <button
                 type="button"
                 onClick={triggerPwaInstallOrGuide}
-                aria-label={lang === "hi" ? "लाडवां चक्की ऐप डाउनलोड करें" : "Download Ladwan Chakki App"}
-                title={lang === "hi" ? "ऐप डाउनलोड करें" : "Install App"}
+                aria-label={lang === "hi" ? "Chakki ऐप डाउनलोड करें" : "Download Chakki App"}
+                title={lang === "hi" ? "Chakki ऐप डाउनलोड करें" : "Download Chakki App"}
                 className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-[11px] shadow-md shadow-amber-500/20 transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />

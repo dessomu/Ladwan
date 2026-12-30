@@ -26,9 +26,9 @@ export default function Header({ store }) {
           </div>
           <div className="min-w-0">
             <div className="text-xs font-black text-white leading-tight flex items-center gap-1.5">
-              <span>LADWAN</span>
+              <span>Delivery</span>
               <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 tracking-wide">
-                DELIVERY
+                PARTNER
               </span>
             </div>
             <p className="text-[11px] text-slate-400 truncate mt-0.5 font-medium" suppressHydrationWarning>
@@ -45,8 +45,8 @@ export default function Header({ store }) {
             <button
               type="button"
               onClick={triggerPwaInstallOrGuide}
-              aria-label={lang === "hi" ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
-              title={lang === "hi" ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
+              aria-label={lang === "hi" ? "Delivery ऐप डाउनलोड करें" : "Download Delivery App"}
+              title={lang === "hi" ? "Delivery ऐप डाउनलोड करें" : "Download Delivery App"}
               className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-[11px] shadow-md shadow-blue-900/30 transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />

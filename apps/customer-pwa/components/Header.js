@@ -120,17 +120,19 @@ export default function Header({
         {/* LEFT COLUMN: Brand Block with Location directly below it (no delivery time) */}
         <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0">
           {/* Logo Icon */}
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-yellow-400 flex items-center justify-center shadow-lg shadow-amber-500/25 shrink-0 group hover:scale-105 transition-transform cursor-pointer">
-            <span className="text-stone-950 font-black text-lg sm:text-xl tracking-tighter">
-              ला
-            </span>
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-stone-950 border border-amber-500/40 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0 group hover:scale-105 transition-transform cursor-pointer">
+            <svg viewBox="0 0 64 64" className="w-7 h-7" aria-hidden="true">
+              <circle cx="32" cy="32" r="24" fill="none" stroke="#fbbf24" strokeOpacity="0.4" strokeWidth="2" />
+              <path d="M22 16 H29 V40 H42 V47 H22 Z" fill="#fbbf24" />
+              <path d="M39 36 C39 27 42 20 46 15" fill="none" stroke="#fde68a" strokeWidth="2.5" strokeLinecap="round" />
+            </svg>
           </div>
 
           {/* Brand Name & Location below it */}
           <div className="flex flex-col justify-center min-w-0">
             {/* Brand Title Row */}
             <div className="font-black text-stone-100 text-sm sm:text-base tracking-tight leading-tight flex items-center gap-1.5">
-              <span>{lang === "hi" ? "लाडवां" : "LADWAN"}</span>
+              <span>Ladwan</span>
               <span className="text-[10px] font-black uppercase px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
                 {lang === "hi" ? "ताज़ा चक्की" : "FRESH CHAKKI"}
               </span>
@@ -232,8 +234,8 @@ export default function Header({
             <button
               type="button"
               onClick={triggerPwaInstallOrGuide}
-              aria-label={lang === "hi" ? "लाडवां ऐप डाउनलोड करें" : "Download Ladwan App"}
-              title={lang === "hi" ? "लाडवां ऐप डाउनलोड करें" : "Download Ladwan App"}
+              aria-label={lang === "hi" ? "Ladwan ऐप डाउनलोड करें" : "Download Ladwan App"}
+              title={lang === "hi" ? "Ladwan ऐप डाउनलोड करें" : "Download Ladwan App"}
               className="min-h-[36px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-[11px] sm:text-xs shadow-md shadow-amber-500/20 transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
