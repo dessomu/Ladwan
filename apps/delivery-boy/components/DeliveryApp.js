@@ -102,7 +102,7 @@ export default function DeliveryApp() {
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span className="text-slate-400 font-semibold" suppressHydrationWarning>
-              {store.lang === "hi" ? "लाडवां डिलीवरी पार्टनर नेटवर्क" : "Ladwan Delivery Partner Network"}
+              {store.lang === "hi" ? "Vahan डिलीवरी पार्टनर नेटवर्क" : "Vahan Delivery Partner Network"}
             </span>
             <span className="text-slate-700 hidden sm:inline">•</span>
             <span className="text-slate-500 text-[11px] hidden sm:inline">PWA v1.0</span>

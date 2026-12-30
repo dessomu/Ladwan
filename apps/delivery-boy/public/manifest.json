@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Delivery",
-  "short_name": "Delivery",
-  "description": "Delivery Partner App for real-time hyperlocal fresh atta order dispatch and live tracking.",
+  "name": "Vahan",
+  "short_name": "Vahan",
+  "description": "Vahan — Delivery partner app for real-time hyperlocal fresh atta order dispatch and live tracking.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

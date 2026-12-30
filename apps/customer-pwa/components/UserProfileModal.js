@@ -21,8 +21,14 @@ import {
   AlertCircle,
   ArrowRight,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { validateIndianMobile } from "@ladwan/database/schemas";
+import {
+  subscribePwaState,
+  checkForAppUpdate,
+  openPwaUpdateModal,
+} from "@ladwan/database/pwa";
 
 export default function UserProfileModal({
   isOpen,
@@ -63,6 +69,21 @@ export default function UserProfileModal({
   });
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [profilePhoneError, setProfilePhoneError] = useState("");
+  const [pwaUpdateState, setPwaUpdateState] = useState({
+    updateAvailable: false,
+    isCheckingUpdate: false,
+    lastUpdateCheckStatus: null,
+  });
+
+  useEffect(() => {
+    return subscribePwaState((s) =>
+      setPwaUpdateState({
+        updateAvailable: Boolean(s.updateAvailable),
+        isCheckingUpdate: Boolean(s.isCheckingUpdate),
+        lastUpdateCheckStatus: s.lastUpdateCheckStatus,
+      })
+    );
+  }, []);
 
   useEffect(() => {
     if (userProfile) {
@@ -626,8 +647,68 @@ export default function UserProfileModal({
                 </button>
               ) : <div />}
               <span className="text-[10px] text-stone-600 font-mono">
-                Ladwan PWA v1.2
+                Ladwan PWA
               </span>
+            </div>
+
+            {/* App Updates Row */}
+            <div className="p-3 rounded-2xl bg-stone-950/60 border border-stone-800 flex items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-stone-200">
+                  {lang === "hi" ? "Ladwan ऐप अपडेट" : "Ladwan App Updates"}
+                </div>
+                <div className="text-[11px] text-stone-400">
+                  {pwaUpdateState.updateAvailable
+                    ? lang === "hi"
+                      ? "नया अपडेट तैयार है!"
+                      : "New update available!"
+                    : pwaUpdateState.lastUpdateCheckStatus === "up-to-date"
+                    ? lang === "hi"
+                      ? "ऐप बिल्कुल अपडेट है ✓"
+                      : "You are on the latest version ✓"
+                    : pwaUpdateState.lastUpdateCheckStatus === "offline"
+                    ? lang === "hi"
+                      ? "ऑफलाइन — इंटरनेट जुड़ने पर जांचें"
+                      : "Offline — connect to check"
+                    : lang === "hi"
+                    ? "नया संस्करण जांचें"
+                    : "Check for latest app version"}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={pwaUpdateState.isCheckingUpdate}
+                onClick={() => {
+                  if (pwaUpdateState.updateAvailable) {
+                    onClose();
+                    openPwaUpdateModal();
+                  } else {
+                    checkForAppUpdate({ manual: true });
+                  }
+                }}
+                className={`min-h-[34px] px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0 disabled:opacity-60 ${
+                  pwaUpdateState.updateAvailable
+                    ? "bg-emerald-400 hover:bg-emerald-300 text-stone-950"
+                    : "bg-stone-900 hover:bg-stone-800 text-stone-200 border border-stone-700"
+                }`}
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${pwaUpdateState.isCheckingUpdate ? "animate-spin" : ""}`}
+                />
+                <span>
+                  {pwaUpdateState.updateAvailable
+                    ? lang === "hi"
+                      ? "अपडेट करें"
+                      : "Update App"
+                    : pwaUpdateState.isCheckingUpdate
+                    ? lang === "hi"
+                      ? "जांच..."
+                      : "Checking..."
+                    : lang === "hi"
+                    ? "अपडेट जांचें"
+                    : "Check Updates"}
+                </span>
+              </button>
             </div>
 
             {/* Modal Footer Save Button */}

@@ -11,7 +11,7 @@ export const translations = {
     switchLang: "English",
 
     // Brand
-    brandName: "लाडवां",
+    brandName: "Ladwan",
     brandSubtitle: "ताज़ा चक्की आटा",
     brandTagline: "हाइपर-लोकल पत्थर-पिसा आटा नेटवर्क",
 

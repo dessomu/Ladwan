@@ -18,10 +18,15 @@ import {
   Eye,
   EyeOff,
   Download,
+  RefreshCw,
 } from "lucide-react";
 import { validateIndianMobile } from "@ladwan/database/schemas";
 import { validateRiderPin } from "@ladwan/database/pinAuth";
-import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
+import {
+  subscribePwaState,
+  triggerPwaInstallOrGuide,
+  openPwaUpdateModal,
+} from "@ladwan/database/pwa";
 
 export default function RiderAuthView({ store }) {
   const { lang, toggleLang, loginRider, registerRider } = store;
@@ -50,10 +55,14 @@ export default function RiderAuthView({ store }) {
   const [detectingGps, setDetectingGps] = useState(false);
   const [hasMounted, setHasMounted] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
     queueMicrotask(() => setHasMounted(true));
-    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+    return subscribePwaState((s) => {
+      setIsStandalone(Boolean(s.isStandalone));
+      setUpdateAvailable(Boolean(s.updateAvailable));
+    });
   }, []);
 
   const isHindi = lang === "hi";
@@ -181,18 +190,29 @@ export default function RiderAuthView({ store }) {
 
   return (
     <div className="min-h-screen flex flex-col justify-center px-4 py-8 max-w-md mx-auto animate-in fade-in duration-300">
-      {/* Top Action Bar: Install App + Language Switch */}
+      {/* Top Action Bar: Update / Install App + Language Switch */}
       <div className="flex items-center justify-between gap-2 mb-4">
-        <div>
+        <div className="flex items-center gap-2">
+          {hasMounted && updateAvailable && (
+            <button
+              type="button"
+              onClick={openPwaUpdateModal}
+              aria-label={isHindi ? "Vahan ऐप अपडेट करें" : "Update Vahan App"}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold shadow-lg shadow-emerald-950/30 active:scale-95 transition-all cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span>{isHindi ? "अपडेट" : "Update"}</span>
+            </button>
+          )}
           {hasMounted && !isStandalone && (
             <button
               type="button"
               onClick={triggerPwaInstallOrGuide}
-              aria-label={isHindi ? "Delivery ऐप डाउनलोड करें" : "Download Delivery App"}
+              aria-label={isHindi ? "Vahan ऐप डाउनलोड करें" : "Download Vahan App"}
               className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-lg shadow-blue-900/30 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-              <span>{isHindi ? "Delivery ऐप डाउनलोड करें" : "Install Delivery App"}</span>
+              <span>{isHindi ? "Vahan ऐप डाउनलोड करें" : "Install Vahan App"}</span>
             </button>
           )}
         </div>
@@ -211,7 +231,7 @@ export default function RiderAuthView({ store }) {
           <Bike className="w-8 h-8 text-white" />
         </div>
         <h1 className="text-2xl font-black text-white tracking-tight" suppressHydrationWarning>
-          Delivery
+          Vahan
         </h1>
         <p className="text-xs text-slate-400 font-medium" suppressHydrationWarning>
           {isHindi

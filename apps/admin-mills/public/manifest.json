@@ -15,25 +15,25 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/icons/icon-192x192.png",
+      "src": "/icons/icon-192x192.png?v=4",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512x512.png",
+      "src": "/icons/icon-512x512.png?v=4",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable-512x512.png",
+      "src": "/icons/icon-maskable-512x512.png?v=4",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/icon.svg",
+      "src": "/icons/icon.svg?v=4",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
@@ -41,18 +41,18 @@
   ],
   "shortcuts": [
     {
-      "name": "Rate Board (दैनिक रेट बोर्ड)",
+      "name": "Rate Board",
       "short_name": "Rates",
       "description": "Open Daily Rate Board & Stock Controls",
       "url": "/?tab=rates",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/icons/icon-192x192.png?v=4", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "Live Orders (लाइव आर्डर)",
+      "name": "Live Orders",
       "short_name": "Orders",
       "description": "View Live Orders and Grinding Queue",
       "url": "/?tab=orders",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/icons/icon-192x192.png?v=4", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
