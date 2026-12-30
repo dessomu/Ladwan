@@ -2,18 +2,26 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Bike, Wifi, WifiOff, Globe, Lock, LogOut, Download } from "lucide-react";
-import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
+import { Bike, Wifi, WifiOff, Globe, Lock, LogOut, Download, RefreshCw } from "lucide-react";
+import {
+  subscribePwaState,
+  triggerPwaInstallOrGuide,
+  openPwaUpdateModal,
+} from "@ladwan/database/pwa";
 
 export default function Header({ store }) {
   const { agentProfile, toggleOnlineStatus, toggleLang, lang, isFirebase } = store;
   const isOnline = agentProfile?.isOnline !== false;
   const [hasMounted, setHasMounted] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
     queueMicrotask(() => setHasMounted(true));
-    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+    return subscribePwaState((s) => {
+      setIsStandalone(Boolean(s.isStandalone));
+      setUpdateAvailable(Boolean(s.updateAvailable));
+    });
   }, []);
 
   return (
@@ -26,7 +34,7 @@ export default function Header({ store }) {
           </div>
           <div className="min-w-0">
             <div className="text-xs font-black text-white leading-tight flex items-center gap-1.5">
-              <span>Delivery</span>
+              <span>Vahan</span>
               <span className="px-1.5 py-0.5 text-[9px] font-black rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 tracking-wide">
                 PARTNER
               </span>
@@ -40,13 +48,27 @@ export default function Header({ store }) {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {/* App Update Available Pill (Browser & Standalone PWA) */}
+          {hasMounted && updateAvailable && (
+            <button
+              type="button"
+              onClick={openPwaUpdateModal}
+              aria-label={lang === "hi" ? "Vahan ऐप अपडेट करें" : "Update Vahan App"}
+              title={lang === "hi" ? "नया अपडेट उपलब्ध है — अपडेट करें" : "Update Ready — Tap to Update"}
+              className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-[11px] shadow-md shadow-emerald-950/30 transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span suppressHydrationWarning>{lang === "hi" ? "अपडेट" : "Update"}</span>
+            </button>
+          )}
+
           {/* Persistent PWA Download Button (visible in browser mode) */}
           {hasMounted && !isStandalone && (
             <button
               type="button"
               onClick={triggerPwaInstallOrGuide}
-              aria-label={lang === "hi" ? "Delivery ऐप डाउनलोड करें" : "Download Delivery App"}
-              title={lang === "hi" ? "Delivery ऐप डाउनलोड करें" : "Download Delivery App"}
+              aria-label={lang === "hi" ? "Vahan ऐप डाउनलोड करें" : "Download Vahan App"}
+              title={lang === "hi" ? "Vahan ऐप डाउनलोड करें" : "Download Vahan App"}
               className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-[11px] shadow-md shadow-blue-900/30 transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />

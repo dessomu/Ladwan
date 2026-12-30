@@ -17,12 +17,12 @@ export const metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
-      { url: "/icons/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon.svg?v=4", type: "image/svg+xml" },
+      { url: "/icons/icon-192x192.png?v=4", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png?v=4", sizes: "512x512", type: "image/png" },
     ],
     apple: [
-      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/icons/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" },
     ],
   },
 };

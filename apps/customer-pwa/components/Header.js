@@ -14,8 +14,13 @@ import {
   Sparkles,
   LogOut,
   Download,
+  RefreshCw,
 } from "lucide-react";
-import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
+import {
+  subscribePwaState,
+  triggerPwaInstallOrGuide,
+  openPwaUpdateModal,
+} from "@ladwan/database/pwa";
 
 const SEARCH_TICKER_ITEMS = [
   { hi: "ताज़ा चक्की आटा", en: "Fresh Stone Chakki Atta" },
@@ -80,10 +85,14 @@ export default function Header({
   const [isTransitioning, setIsTransitioning] = useState(true);
   const [hasMounted, setHasMounted] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
     queueMicrotask(() => setHasMounted(true));
-    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+    return subscribePwaState((s) => {
+      setIsStandalone(Boolean(s.isStandalone));
+      setUpdateAvailable(Boolean(s.updateAvailable));
+    });
   }, []);
 
   // Auto-advance ticker index every 2800ms
@@ -227,8 +236,22 @@ export default function Header({
           </div>
         )}
 
-        {/* RIGHT COLUMN: Install Pill, Assigned Mill, Live Order, Personalized Profile & Blinkit Cart Button */}
+        {/* RIGHT COLUMN: Update Pill, Install Pill, Assigned Mill, Live Order, Personalized Profile & Blinkit Cart Button */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* App Update Available Pill (Browser & Standalone PWA) */}
+          {hasMounted && updateAvailable && (
+            <button
+              type="button"
+              onClick={openPwaUpdateModal}
+              aria-label={lang === "hi" ? "Ladwan ऐप अपडेट करें" : "Update Ladwan App"}
+              title={lang === "hi" ? "नया अपडेट उपलब्ध है — अपडेट करें" : "Update Ready — Tap to Update"}
+              className="min-h-[36px] flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-stone-950 font-black text-[11px] sm:text-xs shadow-md shadow-emerald-900/20 transition-all active:scale-95 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+              <span suppressHydrationWarning>{lang === "hi" ? "अपडेट" : "Update"}</span>
+            </button>
+          )}
+
           {/* Persistent PWA Download Button (visible in browser mode) */}
           {hasMounted && !isStandalone && (
             <button

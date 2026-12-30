@@ -1,6 +1,6 @@
-// apps/delivery-boy/public/sw.js - Delivery-Boy PWA Service Worker
+// apps/delivery-boy/public/sw.js - Vahan Delivery Partner PWA Service Worker (v6)
 // Caches the shell for offline-resilient field use by delivery agents.
-const CACHE_NAME = "ladwan-delivery-v3";
+const CACHE_NAME = "vahan-delivery-v6";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
@@ -14,36 +14,69 @@ self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
   );
-  self.skipWaiting();
+});
+
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.map((k) => k !== CACHE_NAME && caches.delete(k)))
-    )
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.map((k) => k !== CACHE_NAME && caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (e) => {
+  const request = e.request;
+  if (request.method !== "GET") return;
+  if (request.headers.get("x-ladwan-update-check")) return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname === "/sw.js") return;
+
   // Navigation requests: network-first with offline shell fallback
-  if (e.request.mode === "navigate") {
+  if (request.mode === "navigate") {
     e.respondWith(
-      fetch(e.request).catch(() => caches.match("/"))
+      fetch(request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match("/"))
     );
     return;
   }
 
-  // Static assets: cache-first
+  // Static icons & manifest: network-first with offline cache fallback
   if (
-    e.request.url.includes("/icon.svg") ||
-    e.request.url.includes("/icon-192x192.png") ||
-    e.request.url.includes("/icon-512x512.png") ||
-    e.request.url.includes("/manifest.json")
+    url.pathname === "/icon.svg" ||
+    url.pathname === "/icon-192x192.png" ||
+    url.pathname === "/icon-512x512.png" ||
+    url.pathname === "/icon-maskable-512x512.png" ||
+    url.pathname === "/favicon.ico" ||
+    url.pathname === "/manifest.json"
   ) {
     e.respondWith(
-      caches.match(e.request).then((cached) => cached || fetch(e.request))
+      fetch(request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
   }
 });
@@ -51,7 +84,7 @@ self.addEventListener("fetch", (e) => {
 // Handle push notifications (for future Firebase Cloud Messaging)
 self.addEventListener("push", (e) => {
   const data = e.data?.json() || {};
-  const title = data.title || "लाडवां डिलीवरी • नया ऑर्डर";
+  const title = data.title || "Vahan • New Order";
   const options = {
     body: data.body || "एक नया डिलीवरी ऑर्डर आपकी प्रतीक्षा में है।",
     icon: "/icon.svg",

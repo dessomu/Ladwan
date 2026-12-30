@@ -9,9 +9,9 @@ const outfit = Outfit({
 });
 
 export const metadata = {
-  title: "Delivery — Ladwan Rider Partner",
+  title: "Vahan — Ladwan Rider Partner",
   description:
-    "Delivery Partner PWA — Accept orders, track deliveries, and mark drop-offs in real time.",
+    "Vahan Partner PWA — Accept orders, track deliveries, and mark drop-offs in real time.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -24,7 +24,7 @@ export const metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Delivery",
+    title: "Vahan",
   },
 };
 

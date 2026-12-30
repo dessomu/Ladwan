@@ -2,7 +2,7 @@
 // Agent profile — editable name/phone, stats, demo order injector
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   User,
   Phone,
@@ -18,11 +18,17 @@ import {
   LogOut,
   MapPin,
   Crosshair,
+  RefreshCw,
 } from "lucide-react";
 
 import { saveUser } from "@ladwan/database/firestore";
 import { validateIndianMobile } from "@ladwan/database/schemas";
 import { validateRiderPin } from "@ladwan/database/pinAuth";
+import {
+  subscribePwaState,
+  checkForAppUpdate,
+  openPwaUpdateModal,
+} from "@ladwan/database/pwa";
 
 function StatBadge({ icon: Icon, value, label }) {
   return (
@@ -59,6 +65,21 @@ export default function ProfileView({ store }) {
   const [profileError, setProfileError] = useState("");
   const [saved, setSaved] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [pwaUpdateState, setPwaUpdateState] = useState({
+    updateAvailable: false,
+    isCheckingUpdate: false,
+    lastUpdateCheckStatus: null,
+  });
+
+  useEffect(() => {
+    return subscribePwaState((s) =>
+      setPwaUpdateState({
+        updateAvailable: Boolean(s.updateAvailable),
+        isCheckingUpdate: Boolean(s.isCheckingUpdate),
+        lastUpdateCheckStatus: s.lastUpdateCheckStatus,
+      })
+    );
+  }, []);
 
   // Security PIN change state
   const [showChangePin, setShowChangePin] = useState(false);
@@ -617,13 +638,72 @@ export default function ProfileView({ store }) {
         </button>
       </div>
 
+      {/* App Updates & Info */}
+      <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800/80 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-xs font-bold text-slate-200">
+            {lang === "hi" ? "Vahan ऐप अपडेट" : "Vahan App Updates"}
+          </div>
+          <div className="text-[11px] text-slate-400">
+            {pwaUpdateState.updateAvailable
+              ? lang === "hi"
+                ? "नया अपडेट तैयार है!"
+                : "New update available!"
+              : pwaUpdateState.lastUpdateCheckStatus === "up-to-date"
+              ? lang === "hi"
+                ? "ऐप बिल्कुल अपडेट है ✓"
+                : "You are on the latest version ✓"
+              : pwaUpdateState.lastUpdateCheckStatus === "offline"
+              ? lang === "hi"
+                ? "ऑफलाइन — इंटरनेट जुड़ने पर जांचें"
+                : "Offline — connect to check"
+              : lang === "hi"
+              ? "नया संस्करण जांचें"
+              : "Check for new release"}
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={pwaUpdateState.isCheckingUpdate}
+          onClick={() => {
+            if (pwaUpdateState.updateAvailable) {
+              openPwaUpdateModal();
+            } else {
+              checkForAppUpdate({ manual: true });
+            }
+          }}
+          className={`min-h-[34px] px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0 disabled:opacity-60 ${
+            pwaUpdateState.updateAvailable
+              ? "bg-emerald-400 hover:bg-emerald-300 text-slate-950"
+              : "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+          }`}
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${pwaUpdateState.isCheckingUpdate ? "animate-spin" : ""}`}
+          />
+          <span>
+            {pwaUpdateState.updateAvailable
+              ? lang === "hi"
+                ? "अपडेट करें"
+                : "Update App"
+              : pwaUpdateState.isCheckingUpdate
+              ? lang === "hi"
+                ? "जांच..."
+                : "Checking..."
+              : lang === "hi"
+              ? "अपडेट जांचें"
+              : "Check Updates"}
+          </span>
+        </button>
+      </div>
+
       {/* App info */}
       <div className="flex items-start gap-2 text-[11px] text-slate-700 pb-4">
         <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
         <p suppressHydrationWarning>
           {lang === "hi"
-            ? "लाडवां डिलीवरी PWA v1.0 • हाइपर-लोकल आटा चक्की नेटवर्क"
-            : "Ladwan Delivery PWA v1.0 • Hyperlocal fresh atta mill network"}
+            ? "Vahan PWA v1.0 • हाइपर-लोकल आटा चक्की नेटवर्क"
+            : "Vahan PWA v1.0 • Hyperlocal fresh atta mill network"}
         </p>
       </div>
     </div>

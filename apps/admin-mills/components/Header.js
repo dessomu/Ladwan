@@ -12,8 +12,13 @@ import {
   LogOut,
   UserCog,
   Download,
+  RefreshCw,
 } from "lucide-react";
-import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
+import {
+  subscribePwaState,
+  triggerPwaInstallOrGuide,
+  openPwaUpdateModal,
+} from "@ladwan/database/pwa";
 
 export default function Header({
   mill,
@@ -30,10 +35,14 @@ export default function Header({
   const [showReasonDropdown, setShowReasonDropdown] = useState(false);
   const [hasMounted, setHasMounted] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
     queueMicrotask(() => setHasMounted(true));
-    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+    return subscribePwaState((s) => {
+      setIsStandalone(Boolean(s.isStandalone));
+      setUpdateAvailable(Boolean(s.updateAvailable));
+    });
   }, []);
 
   const quickReasons = [
@@ -76,6 +85,20 @@ export default function Header({
 
           {/* RIGHT: Actions */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            {/* App Update Available Pill (Browser & Standalone PWA) */}
+            {hasMounted && updateAvailable && (
+              <button
+                type="button"
+                onClick={openPwaUpdateModal}
+                aria-label={lang === "hi" ? "Chakki ऐप अपडेट करें" : "Update Chakki App"}
+                title={lang === "hi" ? "नया अपडेट उपलब्ध है — अपडेट करें" : "Update Ready — Tap to Update"}
+                className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-stone-950 font-extrabold text-[11px] shadow-md shadow-emerald-900/30 transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                <span>{lang === "hi" ? "अपडेट" : "Update"}</span>
+              </button>
+            )}
+
             {/* Persistent PWA Download Button (visible in browser mode) */}
             {hasMounted && !isStandalone && (
               <button

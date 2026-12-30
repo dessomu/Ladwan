@@ -15,9 +15,14 @@ import {
   Clock,
   Bike,
   Download,
+  RefreshCw,
 } from "lucide-react";
 import { getPinLockoutState, validateRiderPin } from "@ladwan/database/pinAuth";
-import { subscribePwaState, triggerPwaInstallOrGuide } from "@ladwan/database/pwa";
+import {
+  subscribePwaState,
+  triggerPwaInstallOrGuide,
+  openPwaUpdateModal,
+} from "@ladwan/database/pwa";
 
 function formatCooldown(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -57,11 +62,15 @@ export default function RiderPinGate({ store }) {
   const [nowMs, setNowMs] = useState(0);
   const [hasMounted, setHasMounted] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const lockout = getPinLockoutState(currentPinAttempts || {}, nowMs || 0);
 
   useEffect(() => {
     queueMicrotask(() => setHasMounted(true));
-    return subscribePwaState((s) => setIsStandalone(Boolean(s.isStandalone)));
+    return subscribePwaState((s) => {
+      setIsStandalone(Boolean(s.isStandalone));
+      setUpdateAvailable(Boolean(s.updateAvailable));
+    });
   }, []);
 
   useEffect(() => {
@@ -191,11 +200,22 @@ export default function RiderPinGate({ store }) {
           <span>{isHindi ? "सुरक्षा गेट" : "Security Gate"}</span>
         </span>
         <div className="flex items-center gap-2">
+          {hasMounted && updateAvailable && (
+            <button
+              type="button"
+              onClick={openPwaUpdateModal}
+              aria-label={isHindi ? "Vahan ऐप अपडेट करें" : "Update Vahan App"}
+              className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-[11px] font-extrabold shadow-md active:scale-95 transition-all cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+              <span>{isHindi ? "अपडेट" : "Update"}</span>
+            </button>
+          )}
           {hasMounted && !isStandalone && (
             <button
               type="button"
               onClick={triggerPwaInstallOrGuide}
-              aria-label={isHindi ? "Delivery ऐप डाउनलोड करें" : "Download Delivery App"}
+              aria-label={isHindi ? "Vahan ऐप डाउनलोड करें" : "Download Vahan App"}
               className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-extrabold shadow-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Download className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />

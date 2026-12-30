@@ -15,8 +15,14 @@ import {
   MapPin,
   Crosshair,
   AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 import { translations } from "../lib/translations";
+import {
+  subscribePwaState,
+  checkForAppUpdate,
+  openPwaUpdateModal,
+} from "@ladwan/database/pwa";
 
 export default function MillProfileModal({
   isOpen,
@@ -33,6 +39,21 @@ export default function MillProfileModal({
   const [detectingGps, setDetectingGps] = useState(false);
   const [gpsNotice, setGpsNotice] = useState("");
   const [qrNotice, setQrNotice] = useState(null);
+  const [pwaUpdateState, setPwaUpdateState] = useState({
+    updateAvailable: false,
+    isCheckingUpdate: false,
+    lastUpdateCheckStatus: null,
+  });
+
+  useEffect(() => {
+    return subscribePwaState((s) =>
+      setPwaUpdateState({
+        updateAvailable: Boolean(s.updateAvailable),
+        isCheckingUpdate: Boolean(s.isCheckingUpdate),
+        lastUpdateCheckStatus: s.lastUpdateCheckStatus,
+      })
+    );
+  }, []);
   const [formData, setFormData] = useState({
     name: mill.name || "",
     englishName: mill.englishName || "",
@@ -660,6 +681,66 @@ export default function MillProfileModal({
                 <span>{activeLang === "hi" ? "खाता लॉग आउट करें (Sign Out)" : "Log Out of Mill Account"}</span>
               </button>
             )}
+          </div>
+
+          {/* App Updates Card */}
+          <div className="p-3.5 rounded-2xl bg-stone-950/80 border border-stone-800 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-stone-200">
+                {activeLang === "hi" ? "Chakki ऐप अपडेट" : "Chakki App Updates"}
+              </div>
+              <div className="text-[11px] text-stone-400">
+                {pwaUpdateState.updateAvailable
+                  ? activeLang === "hi"
+                    ? "नया अपडेट तैयार है!"
+                    : "New update available!"
+                  : pwaUpdateState.lastUpdateCheckStatus === "up-to-date"
+                  ? activeLang === "hi"
+                    ? "ऐप बिल्कुल अपडेट है ✓"
+                    : "You are on the latest version ✓"
+                  : pwaUpdateState.lastUpdateCheckStatus === "offline"
+                  ? activeLang === "hi"
+                    ? "ऑफलाइन — इंटरनेट जुड़ने पर जांचें"
+                    : "Offline — connect to check"
+                  : activeLang === "hi"
+                  ? "Chakki PWA • नया संस्करण जांचें"
+                  : "Chakki PWA • Check for new release"}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={pwaUpdateState.isCheckingUpdate}
+              onClick={() => {
+                if (pwaUpdateState.updateAvailable) {
+                  onClose();
+                  openPwaUpdateModal();
+                } else {
+                  checkForAppUpdate({ manual: true });
+                }
+              }}
+              className={`min-h-[34px] px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0 disabled:opacity-60 ${
+                pwaUpdateState.updateAvailable
+                  ? "bg-emerald-400 hover:bg-emerald-300 text-stone-950"
+                  : "bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-700"
+              }`}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${pwaUpdateState.isCheckingUpdate ? "animate-spin" : ""}`}
+              />
+              <span>
+                {pwaUpdateState.updateAvailable
+                  ? activeLang === "hi"
+                    ? "अपडेट करें"
+                    : "Update App"
+                  : pwaUpdateState.isCheckingUpdate
+                  ? activeLang === "hi"
+                    ? "जांच..."
+                    : "Checking..."
+                  : activeLang === "hi"
+                  ? "अपडेट जांचें"
+                  : "Check Updates"}
+              </span>
+            </button>
           </div>
 
           {/* Submit */}
