@@ -9,21 +9,22 @@ const outfit = Outfit({
 });
 
 export const metadata = {
-  title: "लाडवां • 100% ताज़ा पारंपरिक पत्थर-पिसा आटा (Ladwan Fresh Atta)",
+  title: "Ladwan — Fresh Stone-Ground Atta",
   description:
-    "हाइपर-लोकल चक्की डिलीवरी नेटवर्क। ऑर्डर आने पर ही गेहूं की ताज़ा पिसाई शुरू होगी। 100% शुद्ध संपूर्ण गेहूं आटा 30-45 मिनट में आपके द्वार।",
+    "Hyper-local chakki delivery network. Fresh stone milling begins only after you order, delivered in 30–45 minutes.",
   manifest: "/manifest.json",
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
       { url: "/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512x512.png", sizes: "512x512", type: "image/png" },
     ],
     apple: "/apple-touch-icon.png",
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "लाडवां",
+    title: "Ladwan",
   },
 };
 

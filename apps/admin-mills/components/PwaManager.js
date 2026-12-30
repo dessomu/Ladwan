@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Download, X, Smartphone, CheckCircle2, Store } from "lucide-react";
+import { Download, X, Smartphone, CheckCircle2 } from "lucide-react";
 import {
   subscribePwaState,
   triggerPwaInstallOrGuide,
@@ -78,15 +78,19 @@ export default function PwaManager({ lang = "hi", hasBottomNav = true }) {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div
-                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 flex items-center justify-center text-stone-950 font-black shrink-0 shadow-md"
+                className="w-10 h-10 rounded-xl bg-stone-950 border border-amber-500/40 flex items-center justify-center shrink-0 shadow-md overflow-hidden"
                 aria-hidden="true"
               >
-                <Store className="w-5 h-5" />
+                <svg viewBox="0 0 64 64" className="w-8 h-8">
+                  <circle cx="32" cy="32" r="24" fill="#d97706" />
+                  <circle cx="32" cy="32" r="17" fill="#1c1917" stroke="#fbbf24" strokeWidth="2" />
+                  <circle cx="32" cy="32" r="6" fill="#fbbf24" />
+                </svg>
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-stone-100 flex items-center gap-1.5">
                   <span className="truncate">
-                    {lang === "en" ? "Download Chakki App" : "लाडवां चक्की ऐप डाउनलोड करें"}
+                    {lang === "en" ? "Download Chakki App" : "Chakki ऐप डाउनलोड करें"}
                   </span>
                   <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-bold shrink-0">
                     PWA
@@ -104,7 +108,7 @@ export default function PwaManager({ lang = "hi", hasBottomNav = true }) {
               <button
                 type="button"
                 onClick={triggerPwaInstallOrGuide}
-                aria-label={lang === "en" ? "Download Ladwan Chakki App" : "लाडवां चक्की ऐप डाउनलोड करें"}
+                aria-label={lang === "en" ? "Download Chakki App" : "Chakki ऐप डाउनलोड करें"}
                 className="min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-xs flex items-center gap-1 shadow-md transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />

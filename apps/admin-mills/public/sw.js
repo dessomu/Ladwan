@@ -1,5 +1,5 @@
-// Ladwan Chakki Admin - Offline & PWA Service Worker (v2)
-const CACHE_NAME = "ladwan-admin-cache-v2";
+// Chakki - Mill Owner Offline & PWA Service Worker (v3)
+const CACHE_NAME = "ladwan-chakki-cache-v3";
 
 const PRECACHE_URLS = [
   "/",
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   "/manifest.json",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
+  "/icons/icon-maskable-512x512.png",
   "/icons/icon.svg",
 ];
 

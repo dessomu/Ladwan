@@ -73,15 +73,19 @@ export default function PWAInstallBanner({ lang = "hi" }) {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div
-                className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-300 flex items-center justify-center text-stone-950 font-black text-lg shrink-0 shadow-md"
+                className="w-10 h-10 rounded-xl bg-stone-950 border border-amber-500/40 flex items-center justify-center shrink-0 shadow-md overflow-hidden"
                 aria-hidden="true"
               >
-                ला
+                <svg viewBox="0 0 64 64" className="w-8 h-8">
+                  <circle cx="32" cy="32" r="24" fill="none" stroke="#fbbf24" strokeOpacity="0.4" strokeWidth="2" />
+                  <path d="M22 16 H29 V40 H42 V47 H22 Z" fill="#fbbf24" />
+                  <path d="M39 36 C39 27 42 20 46 15" fill="none" stroke="#fde68a" strokeWidth="2.5" strokeLinecap="round" />
+                </svg>
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-stone-100 flex items-center gap-1.5">
                   <span className="truncate">
-                    {lang === "hi" ? "लाडवां ऐप डाउनलोड करें" : "Download Ladwan App"}
+                    {lang === "hi" ? "Ladwan ऐप डाउनलोड करें" : "Download Ladwan App"}
                   </span>
                   <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-bold shrink-0">
                     PWA
@@ -99,7 +103,7 @@ export default function PWAInstallBanner({ lang = "hi" }) {
               <button
                 type="button"
                 onClick={triggerPwaInstallOrGuide}
-                aria-label={lang === "hi" ? "लाडवां ऐप डाउनलोड करें" : "Download Ladwan App"}
+                aria-label={lang === "hi" ? "Ladwan ऐप डाउनलोड करें" : "Download Ladwan App"}
                 className="min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-xs flex items-center gap-1 shadow-md transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <Download className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />

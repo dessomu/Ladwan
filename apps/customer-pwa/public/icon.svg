@@ -1,21 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f59e0b" />
-      <stop offset="50%" stop-color="#d97706" />
-      <stop offset="100%" stop-color="#b45309" />
-    </linearGradient>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#1c1917" />
+    <linearGradient id="ladwanBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#292524" />
       <stop offset="100%" stop-color="#0c0a09" />
     </linearGradient>
+    <linearGradient id="ladwanGold" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="45%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="wheatLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
   </defs>
-  <!-- Background Rounded Rect -->
-  <rect width="512" height="512" rx="128" fill="url(#bgGrad)" stroke="#44403c" stroke-width="8" />
-  <!-- Circular Stone Mill Glow -->
-  <circle cx="256" cy="256" r="180" fill="none" stroke="url(#goldGrad)" stroke-width="6" opacity="0.4" stroke-dasharray="16 12" />
-  <!-- Center Devanagari Glyph "ला" -->
-  <text x="256" y="320" font-family="system-ui, -apple-system, sans-serif" font-size="220" font-weight="900" text-anchor="middle" fill="url(#goldGrad)">ला</text>
-  <!-- Purity Crown Dot -->
-  <circle cx="256" cy="115" r="16" fill="#fbbf24" />
+
+  <!-- App Tile Base -->
+  <rect width="512" height="512" rx="116" fill="url(#ladwanBg)" />
+  <rect x="10" y="10" width="492" height="492" rx="108" fill="none" stroke="#fbbf24" stroke-opacity="0.25" stroke-width="4" />
+
+  <!-- Subtle Harvest Crest Ring -->
+  <circle cx="256" cy="256" r="196" fill="#f59e0b" fill-opacity="0.06" stroke="url(#ladwanGold)" stroke-opacity="0.35" stroke-width="5" />
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#fde68a" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="10 12" />
+
+  <!-- Sculptural Golden "L" Monogram (pure path geometry) -->
+  <path
+    d="M172 132 C172 118 183 108 197 108 L219 108 C233 108 244 118 244 132 L244 316 L342 316 C356 316 366 327 366 341 L366 363 C366 377 356 388 342 388 L197 388 C183 388 172 377 172 363 Z"
+    fill="url(#ladwanGold)"
+  />
+
+  <!-- Stylized Golden Wheat Ear Emerging on Right Side of the L -->
+  <g fill="url(#wheatLeaf)">
+    <!-- Central stem -->
+    <path d="M318 292 C318 232 332 182 358 134" fill="none" stroke="url(#wheatLeaf)" stroke-width="9" stroke-linecap="round" />
+    <!-- Top grain tip -->
+    <path d="M364 114 C374 128 370 150 354 160 C344 146 348 124 364 114 Z" />
+    <!-- Left wheat kernels -->
+    <path d="M300 170 C320 172 334 186 332 204 C314 202 300 188 300 170 Z" />
+    <path d="M292 214 C312 216 326 230 324 248 C306 246 292 232 292 214 Z" />
+    <!-- Right wheat kernels -->
+    <path d="M372 178 C372 196 358 210 340 212 C342 194 356 180 372 178 Z" />
+    <path d="M366 222 C366 240 352 254 334 256 C336 238 350 224 366 222 Z" />
+  </g>
+
 </svg>

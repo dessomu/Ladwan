@@ -1,14 +1,15 @@
 {
   "id": "/",
-  "name": "लाडवां डिलीवरी (Ladwan Delivery)",
-  "short_name": "लाडवां डिलीवरी",
-  "description": "Ladwan Delivery Agent App — real-time order dispatch for the hyperlocal fresh atta network",
+  "name": "Delivery",
+  "short_name": "Delivery",
+  "description": "Delivery Partner App for real-time hyperlocal fresh atta order dispatch and live tracking.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#020617",
   "theme_color": "#0f172a",
+  "lang": "en",
   "icons": [
     {
       "src": "/icon.svg",
@@ -29,7 +30,7 @@
       "purpose": "any"
     },
     {
-      "src": "/icon-512x512.png",
+      "src": "/icon-maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -1,12 +1,13 @@
 // apps/delivery-boy/public/sw.js - Delivery-Boy PWA Service Worker
 // Caches the shell for offline-resilient field use by delivery agents.
-const CACHE_NAME = "ladwan-delivery-v2";
+const CACHE_NAME = "ladwan-delivery-v3";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
   "/icon.svg",
   "/icon-192x192.png",
   "/icon-512x512.png",
+  "/icon-maskable-512x512.png",
 ];
 
 self.addEventListener("install", (e) => {

@@ -195,7 +195,7 @@ export default function RiderPinGate({ store }) {
             <button
               type="button"
               onClick={triggerPwaInstallOrGuide}
-              aria-label={isHindi ? "राइडर ऐप डाउनलोड करें" : "Download Rider App"}
+              aria-label={isHindi ? "Delivery ऐप डाउनलोड करें" : "Download Delivery App"}
               className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-extrabold shadow-md active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Download className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
