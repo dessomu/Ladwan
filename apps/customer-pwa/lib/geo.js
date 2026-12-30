@@ -118,7 +118,8 @@ export const DEFAULT_LOCATION = {
 };
 
 /**
- * Request real GPS position from browser Geolocation API
+ * Request real GPS position from browser Geolocation API.
+ * Retries automatically with network/Wi-Fi accuracy if high-accuracy GPS times out or fails indoors.
  * @returns {Promise<{ lat: number, lng: number }>}
  */
 export function getCurrentGpsPosition() {
@@ -128,21 +129,159 @@ export function getCurrentGpsPosition() {
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        resolve({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
-      },
-      (error) => {
-        reject(error);
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000,
-      }
-    );
+    const attempt = (highAccuracy, timeoutMs, maxAgeMs, onFallback) => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          resolve({
+            lat: Number(position.coords.latitude.toFixed(6)),
+            lng: Number(position.coords.longitude.toFixed(6)),
+          });
+        },
+        (error) => {
+          // If permission explicitly denied (code 1), don't retry
+          if (error?.code !== 1 && onFallback) {
+            onFallback();
+          } else {
+            reject(error);
+          }
+        },
+        {
+          enableHighAccuracy: highAccuracy,
+          timeout: timeoutMs,
+          maximumAge: maxAgeMs,
+        }
+      );
+    };
+
+    // Pass 1: high accuracy (7s). Pass 2 fallback: Wi-Fi / cell tower (8s, cached up to 5 min)
+    attempt(true, 7000, 60000, () => {
+      attempt(false, 8000, 300000, null);
+    });
   });
+}
+
+function extractNominatimFields(item) {
+  const addr = item?.address || {};
+  const locality =
+    addr.neighbourhood ||
+    addr.suburb ||
+    addr.residential ||
+    addr.quarter ||
+    addr.village ||
+    addr.town ||
+    addr.road ||
+    "";
+  const city = addr.city || addr.state_district || addr.county || addr.state || "";
+  const pincode = addr.postcode || "";
+  const shortParts = [locality, city].filter(Boolean);
+  const name =
+    shortParts.length > 0
+      ? shortParts.join(", ")
+      : item?.display_name?.split(",").slice(0, 2).join(",").trim() || "";
+
+  return {
+    name,
+    area: locality || city || name,
+    city,
+    pincode,
+    displayName: item?.display_name || name,
+  };
+}
+
+/**
+ * Reverse-geocode coordinates via OpenStreetMap Nominatim (no API key required).
+ */
+export async function reverseGeocodeCoords(lat, lng) {
+  if (typeof window === "undefined" || typeof fetch === "undefined") return null;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 4500);
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+      lat
+    )}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const parsed = extractNominatimFields(data);
+    return parsed.name ? parsed : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Forward-geocode a locality, street, or pincode query in India via OpenStreetMap Nominatim.
+ */
+export async function geocodeLocationQuery(query, limit = 5) {
+  if (typeof window === "undefined" || typeof fetch === "undefined") return [];
+  const trimmed = String(query || "").trim();
+  if (trimmed.length < 2) return [];
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 4500);
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(
+      trimmed
+    )}&countrycodes=in&limit=${limit}&addressdetails=1`;
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!res.ok) return [];
+    const list = await res.json();
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((item, idx) => {
+        const parsed = extractNominatimFields(item);
+        const lat = Number(item.lat);
+        const lng = Number(item.lon);
+        if (isNaN(lat) || isNaN(lng)) return null;
+        return {
+          id: `geo_${item.place_id || idx}`,
+          name: parsed.name || trimmed,
+          hindiName: parsed.name || trimmed,
+          area: parsed.area || trimmed,
+          city: parsed.city || "",
+          pincode: parsed.pincode || "",
+          displayName: parsed.displayName,
+          lat: Number(lat.toFixed(6)),
+          lng: Number(lng.toFixed(6)),
+        };
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Detect GPS position and resolve human-readable area/city/pincode.
+ */
+export async function detectAndResolveLocation(lang = "hi") {
+  const coords = await getCurrentGpsPosition();
+  const resolved = await reverseGeocodeCoords(coords.lat, coords.lng);
+  const fallbackLabel =
+    lang === "hi"
+      ? `जीपीएस लोकेशन (${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)})`
+      : `GPS Location (${coords.lat.toFixed(3)}, ${coords.lng.toFixed(3)})`;
+
+  return {
+    id: `gps_${Date.now()}`,
+    name: resolved?.name || fallbackLabel,
+    hindiName: resolved?.name || fallbackLabel,
+    englishName: resolved?.name || fallbackLabel,
+    area: resolved?.area || resolved?.city || fallbackLabel,
+    city: resolved?.city || "",
+    pincode: resolved?.pincode || "",
+    lat: Number(coords.lat),
+    lng: Number(coords.lng),
+    isGps: true,
+  };
 }

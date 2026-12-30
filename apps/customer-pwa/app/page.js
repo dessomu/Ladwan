@@ -34,6 +34,8 @@ import {
   Search,
   X,
   Check,
+  LocateFixed,
+  Loader2,
 } from "lucide-react";
 
 export default function ConsumerPwaHome() {
@@ -51,6 +53,7 @@ export default function ConsumerPwaHome() {
     updateProfile,
     location,
     setLocation,
+    detectLocationNow,
     nearbyMills,
     deliverableMills,
     isOutOfDeliveryZone,
@@ -84,6 +87,8 @@ export default function ConsumerPwaHome() {
 
   // Dual Browsing Mode: "flours" | "mills"
   const [browseMode, setBrowseMode] = useState("flours");
+  const [detectingBannerLoc, setDetectingBannerLoc] = useState(false);
+  const [bannerLocError, setBannerLocError] = useState("");
 
   // Search & Category filter state
   const [searchQuery, setSearchQuery] = useState("");
@@ -160,6 +165,68 @@ export default function ConsumerPwaHome() {
           onOpenMillModal={() => setIsMillModalOpen(true)}
           lang={lang}
         />
+
+        {/* One-Tap Auto-Detect Location Prompt (when no location saved yet) */}
+        {isClient && !location?.name && (
+          <div className="mb-4 p-3 sm:p-3.5 rounded-2xl bg-stone-900/90 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-lg shadow-amber-500/5">
+            <div className="flex items-start sm:items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                <MapPin className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-stone-100">
+                  {lang === "hi"
+                    ? "नज़दीकी चक्की देखने के लिए अपनी लोकेशन सेट करें"
+                    : "Set your location for nearby mills & faster checkout"}
+                </div>
+                <div className="text-[11px] text-stone-400">
+                  {bannerLocError ||
+                    (lang === "hi"
+                      ? "एक बार सेव करने के बाद अगले ऑर्डर में ऑटो-सेव रहेगा"
+                      : "Saved once — automatically remembered on future orders")}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={detectingBannerLoc}
+                onClick={async () => {
+                  setBannerLocError("");
+                  setDetectingBannerLoc(true);
+                  try {
+                    await detectLocationNow();
+                  } catch (err) {
+                    setBannerLocError(
+                      err.message ||
+                        (lang === "hi"
+                          ? "GPS नहीं मिला — कृपया मैन्युअल पता चुनें।"
+                          : "GPS unavailable — please select location manually.")
+                    );
+                    setIsLocationModalOpen(true);
+                  } finally {
+                    setDetectingBannerLoc(false);
+                  }
+                }}
+                className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {detectingBannerLoc ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <LocateFixed className="w-3.5 h-3.5" />
+                )}
+                <span>{lang === "hi" ? "ऑटो-डिटेक्ट" : "Detect GPS"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsLocationModalOpen(true)}
+                className="px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold text-xs transition-colors cursor-pointer"
+              >
+                {lang === "hi" ? "खोजें" : "Search"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Live Active Order Notification Pill (if order exists & not closed) */}
         {activeOrder &&
@@ -717,6 +784,8 @@ export default function ConsumerPwaHome() {
           setIsTrackingOpen(true);
         }}
         isOutOfDeliveryZone={isOutOfDeliveryZone}
+        onDetectLocation={detectLocationNow}
+        onOpenLocationModal={() => setIsLocationModalOpen(true)}
         lang={lang}
         products={products}
       />

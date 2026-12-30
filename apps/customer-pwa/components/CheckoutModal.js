@@ -17,6 +17,9 @@ import {
   Store,
   Phone,
   Lock,
+  MapPin,
+  LocateFixed,
+  Loader2,
 } from "lucide-react";
 import { validateIndianMobile, normalizeIndianMobile } from "@ladwan/database/schemas";
 
@@ -31,6 +34,8 @@ export default function CheckoutModal({
   verifiedPhones = [],
   orderHistory = [],
   onPlaceOrder,
+  onDetectLocation,
+  onOpenLocationModal,
   isOutOfDeliveryZone = false,
   lang,
   products = [],
@@ -53,39 +58,51 @@ export default function CheckoutModal({
     (lang === "hi" ? userProfile?.landmark : (userProfile?.englishLandmark || userProfile?.landmark)) || ""
   );
   const [instructions, setInstructions] = useState("");
+  const [detectingLoc, setDetectingLoc] = useState(false);
+  const [locDetectError, setLocDetectError] = useState("");
 
   useEffect(() => {
-    if (userProfile && isOpen) {
-      const nameToShow = lang === "hi"
+    if (!isOpen) return;
+    const nameToShow = userProfile
+      ? lang === "hi"
         ? (userProfile.name || "")
-        : (userProfile.englishName || userProfile.name || "");
-      queueMicrotask(() => {
-        if (nameToShow) setCustomerName(nameToShow);
-        if (userProfile.phone) setCustomerPhone(userProfile.phone);
-        if (userProfile.houseFlat) {
-          setFlatNumber(
-            lang === "hi"
-              ? userProfile.houseFlat
-              : (userProfile.englishHouseFlat || userProfile.houseFlat)
-          );
-        }
-        if (userProfile.streetArea) {
-          setAddressLine(
-            lang === "hi"
-              ? userProfile.streetArea
-              : (userProfile.englishStreetArea || userProfile.streetArea)
-          );
-        }
-        if (userProfile.landmark) {
-          setLandmark(
-            lang === "hi"
-              ? userProfile.landmark
-              : (userProfile.englishLandmark || userProfile.landmark)
-          );
-        }
-      });
-    }
-  }, [userProfile, isOpen, lang]);
+        : (userProfile.englishName || userProfile.name || "")
+      : "";
+    const resolvedLocationArea = currentLocation
+      ? lang === "hi"
+        ? (currentLocation.area || currentLocation.name || "")
+        : (currentLocation.englishArea || currentLocation.name || currentLocation.area || "")
+      : "";
+
+    queueMicrotask(() => {
+      if (nameToShow) setCustomerName(nameToShow);
+      if (userProfile?.phone) setCustomerPhone(userProfile.phone);
+      if (userProfile?.houseFlat) {
+        setFlatNumber(
+          lang === "hi"
+            ? userProfile.houseFlat
+            : (userProfile.englishHouseFlat || userProfile.houseFlat)
+        );
+      }
+      if (userProfile?.streetArea) {
+        setAddressLine(
+          lang === "hi"
+            ? userProfile.streetArea
+            : (userProfile.englishStreetArea || userProfile.streetArea)
+        );
+      } else if (resolvedLocationArea) {
+        setAddressLine(resolvedLocationArea);
+      }
+      if (userProfile?.landmark) {
+        setLandmark(
+          lang === "hi"
+            ? userProfile.landmark
+            : (userProfile.englishLandmark || userProfile.landmark)
+        );
+      }
+      setLocDetectError("");
+    });
+  }, [userProfile, currentLocation, isOpen, lang]);
 
   const [confirmPhone, setConfirmPhone] = useState("");
   const [alternatePhone, setAlternatePhone] = useState("");
@@ -248,7 +265,10 @@ export default function CheckoutModal({
         typoGuardConfirmed: !needsTypoConfirm || isConfirmMatch,
         addressDetails: {
           address: fullAddress,
-          area: currentLocation?.area || "",
+          flatNumber: flatNumber.trim(),
+          streetArea: addressLine.trim(),
+          landmark: landmark.trim(),
+          area: currentLocation?.area || addressLine.trim(),
           city: currentLocation?.city || "",
           pincode: currentLocation?.pincode || "",
           instructions,
@@ -461,9 +481,83 @@ export default function CheckoutModal({
 
           {/* Section 2: Delivery Address */}
           <div className="space-y-3 pt-3 border-t border-stone-800">
-            <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">
-              2. {lang === "hi" ? "डिलीवरी का पता" : "Delivery Address"}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">
+                2. {lang === "hi" ? "डिलीवरी का पता" : "Delivery Address"}
+              </div>
+              <span className="text-[10px] text-emerald-400/90 font-medium">
+                {lang === "hi"
+                  ? "अगली बार के लिए ऑटो-सेव रहेगा"
+                  : "Auto-saved for future orders"}
+              </span>
             </div>
+
+            {(onDetectLocation || onOpenLocationModal) && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-stone-950/90 border border-stone-800">
+                <div className="flex items-center gap-2 min-w-0">
+                  <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="text-[11px] text-stone-300 truncate">
+                    {currentLocation?.name
+                      ? currentLocation.name
+                      : lang === "hi"
+                      ? "जीपीएस पिन सेट नहीं है"
+                      : "GPS pin not set yet"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onDetectLocation && (
+                    <button
+                      type="button"
+                      disabled={detectingLoc}
+                      onClick={async () => {
+                        setLocDetectError("");
+                        setDetectingLoc(true);
+                        try {
+                          const res = await onDetectLocation();
+                          const detectedStreet =
+                            lang === "hi"
+                              ? (res?.area || res?.name || "")
+                              : (res?.englishArea || res?.name || res?.area || "");
+                          if (detectedStreet) setAddressLine(detectedStreet);
+                        } catch (err) {
+                          setLocDetectError(
+                            err.message ||
+                              (lang === "hi"
+                                ? "लोकेशन नहीं मिल सकी"
+                                : "Could not detect location")
+                          );
+                        } finally {
+                          setDetectingLoc(false);
+                        }
+                      }}
+                      className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      {detectingLoc ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <LocateFixed className="w-3 h-3" />
+                      )}
+                      {lang === "hi" ? "GPS से भरें" : "Use GPS"}
+                    </button>
+                  )}
+                  {onOpenLocationModal && (
+                    <button
+                      type="button"
+                      onClick={onOpenLocationModal}
+                      className="px-2 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 text-[10px] font-semibold transition-colors cursor-pointer"
+                    >
+                      {lang === "hi" ? "बदलें" : "Change"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {locDetectError && (
+              <div className="text-[11px] text-amber-300 bg-amber-950/30 border border-amber-500/30 rounded-xl px-3 py-1.5">
+                {locDetectError}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

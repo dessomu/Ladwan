@@ -36,6 +36,7 @@ import {
   formatDistance,
   calculateDeliveryFee,
   estimateDeliveryMinutes,
+  detectAndResolveLocation,
   DEFAULT_LOCATION,
 } from "./geo.js";
 import { soundManager } from "./sound.js";
@@ -79,8 +80,37 @@ function getStoredJson(key, fallback) {
 function setStoredJson(key, val) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(key, JSON.stringify(val));
+    if (val === null || val === undefined) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(val));
+    }
   } catch {}
+}
+
+function buildRestoredLocation(userObj) {
+  const loc = userObj?.location;
+  const addr = userObj?.deliveryAddress;
+  const lat = Number(loc?.lat ?? addr?.lat);
+  const lng = Number(loc?.lng ?? addr?.lng);
+  const label =
+    loc?.name ||
+    addr?.area ||
+    addr?.streetArea ||
+    addr?.address ||
+    "";
+  if ((!lat || isNaN(lat) || !lng || isNaN(lng)) && !label) return null;
+  return {
+    id: loc?.id || `restored_${userObj?.uid || Date.now()}`,
+    name: label || `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
+    hindiName: loc?.hindiName || label || `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
+    englishName: loc?.englishName || label || `${lat.toFixed(3)}, ${lng.toFixed(3)}`,
+    area: loc?.area || addr?.area || addr?.streetArea || label,
+    city: loc?.city || addr?.city || "",
+    pincode: loc?.pincode || addr?.pincode || "",
+    lat: !isNaN(lat) && lat !== 0 ? lat : null,
+    lng: !isNaN(lng) && lng !== 0 ? lng : null,
+  };
 }
 
 export function calculatePrice(pricesOrProduct, weightKey = "5kg") {
@@ -162,18 +192,32 @@ export function useCustomerStore() {
     const unsub = subscribeToAuthState((u) => {
       if (u) {
         setCurrentUser(u);
-        setUserProfileState((prev) => ({
-          ...prev,
-          uid: u.uid || prev.uid,
-          name: u.displayName || prev.name,
-          englishName: u.englishDisplayName || u.displayName || prev.englishName,
-          phone: u.phoneNumber || u.phone || prev.phone,
-          email: u.email || "",
-          role: "customer",
-          houseFlat: u.deliveryAddress?.houseFlat || prev.houseFlat,
-          streetArea: u.deliveryAddress?.streetArea || prev.streetArea,
-          landmark: u.deliveryAddress?.landmark || prev.landmark,
-        }));
+        setUserProfileState((prev) => {
+          const merged = {
+            ...prev,
+            uid: u.uid || prev.uid,
+            name: u.displayName || prev.name,
+            englishName: u.englishDisplayName || u.displayName || prev.englishName,
+            phone: u.phoneNumber || u.phone || prev.phone,
+            email: u.email || "",
+            role: "customer",
+            houseFlat: u.deliveryAddress?.houseFlat || prev.houseFlat,
+            streetArea: u.deliveryAddress?.streetArea || u.deliveryAddress?.area || prev.streetArea,
+            landmark: u.deliveryAddress?.landmark || prev.landmark,
+          };
+          setStoredJson(STORAGE_KEYS.PROFILE, merged);
+          return merged;
+        });
+
+        // Restore saved GPS/area location from Firestore user profile if local location isn't pinned
+        const existingLocal = getStoredJson(STORAGE_KEYS.LOCATION, null);
+        if (!existingLocal) {
+          const restored = buildRestoredLocation(u);
+          if (restored) {
+            setLocationState(restored);
+            setStoredJson(STORAGE_KEYS.LOCATION, restored);
+          }
+        }
       } else {
         setCurrentUser(null);
       }
@@ -194,19 +238,37 @@ export function useCustomerStore() {
           ...prev,
           uid: res.user.uid,
           name: res.user.displayName || prev.name,
+          englishName: res.user.englishDisplayName || res.user.displayName || prev.englishName,
           email: res.user.email,
           phone: res.user.phoneNumber || res.user.phone || prev.phone,
+          houseFlat: res.user.deliveryAddress?.houseFlat || prev.houseFlat,
+          streetArea: res.user.deliveryAddress?.streetArea || res.user.deliveryAddress?.area || prev.streetArea,
+          landmark: res.user.deliveryAddress?.landmark || prev.landmark,
           role: "customer",
         };
         setStoredJson(STORAGE_KEYS.PROFILE, updated);
         return updated;
       });
+      const existingLocal = getStoredJson(STORAGE_KEYS.LOCATION, null);
+      if (!existingLocal) {
+        const restored = buildRestoredLocation(res.user);
+        if (restored) {
+          setLocationState(restored);
+          setStoredJson(STORAGE_KEYS.LOCATION, restored);
+        }
+      }
     }
     return res;
   }, []);
 
   const signupCustomer = useCallback(async (data) => {
-    const res = await registerCustomerUser(data);
+    const res = await registerCustomerUser({
+      ...data,
+      city: data.city || location?.city || "",
+      location: location?.lat != null && location?.lng != null
+        ? { lat: location.lat, lng: location.lng, name: location.name, area: location.area, city: location.city, pincode: location.pincode }
+        : data.location,
+    });
     if (res.success && res.user) {
       setCurrentUser(res.user);
       setUserProfileState((prev) => {
@@ -214,10 +276,11 @@ export function useCustomerStore() {
           ...prev,
           uid: res.user.uid,
           name: res.user.displayName,
+          englishName: res.user.displayName || prev.englishName,
           email: res.user.email,
           phone: res.user.phoneNumber || res.user.phone,
           houseFlat: data.houseFlat || prev.houseFlat,
-          streetArea: data.streetArea || prev.streetArea,
+          streetArea: data.streetArea || location?.area || prev.streetArea,
           landmark: data.landmark || prev.landmark,
           role: "customer",
         };
@@ -226,7 +289,7 @@ export function useCustomerStore() {
       });
     }
     return res;
-  }, []);
+  }, [location]);
 
   const logoutCustomer = useCallback(async () => {
     await sharedLogout();
@@ -259,7 +322,24 @@ export function useCustomerStore() {
 
     queueMicrotask(() => {
       const savedLoc = getStoredJson(STORAGE_KEYS.LOCATION, null);
-      if (savedLoc) setLocationState(savedLoc);
+      if (savedLoc) {
+        setLocationState(savedLoc);
+      } else if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+        // Silently auto-detect GPS only if user has already granted location permission
+        navigator.permissions
+          .query({ name: "geolocation" })
+          .then((perm) => {
+            if (perm.state === "granted") {
+              return detectAndResolveLocation(savedLang || "hi").then((resolved) => {
+                if (resolved) {
+                  setLocationState((prev) => prev || resolved);
+                  setStoredJson(STORAGE_KEYS.LOCATION, resolved);
+                }
+              });
+            }
+          })
+          .catch(() => {});
+      }
 
       const savedMill = getStoredJson(STORAGE_KEYS.SELECTED_MILL_ID, null);
       if (savedMill) setSelectedMillIdState(savedMill);
@@ -356,11 +436,87 @@ export function useCustomerStore() {
     });
   }, []);
 
-  // Set Location
-  const setLocation = useCallback((newLoc) => {
-    setLocationState(newLoc);
-    setStoredJson(STORAGE_KEYS.LOCATION, newLoc);
-  }, []);
+  // Set Location & sync with saved profile / Firestore so customers don't have to re-enter it on repeat orders
+  const setLocation = useCallback(
+    (newLoc) => {
+      setLocationState(newLoc);
+      setStoredJson(STORAGE_KEYS.LOCATION, newLoc);
+
+      if (!newLoc) return;
+
+      const areaLabelHi = newLoc.area || newLoc.name || "";
+      const areaLabelEn = newLoc.englishArea || newLoc.area || newLoc.name || "";
+
+      setUserProfileState((prev) => {
+        const prevLocLabel = prev.savedLocation?.area || prev.savedLocation?.name || "";
+        const prevLocLabelEn =
+          prev.savedLocation?.englishArea || prev.savedLocation?.area || prev.savedLocation?.name || "";
+        const shouldRefreshStreet =
+          !prev.streetArea ||
+          prev.streetArea === "GPS" ||
+          prev.streetArea === prevLocLabel;
+        const shouldRefreshStreetEn =
+          !prev.englishStreetArea ||
+          prev.englishStreetArea === "GPS" ||
+          prev.englishStreetArea === prevLocLabelEn;
+
+        const merged = {
+          ...prev,
+          streetArea: shouldRefreshStreet && areaLabelHi ? areaLabelHi : prev.streetArea,
+          englishStreetArea:
+            shouldRefreshStreetEn && areaLabelEn
+              ? areaLabelEn
+              : prev.englishStreetArea || (shouldRefreshStreet ? areaLabelEn : prev.streetArea),
+          savedLocation: newLoc,
+        };
+        setStoredJson(STORAGE_KEYS.PROFILE, merged);
+
+        const targetUid = currentUser?.uid || merged.uid;
+        if (isFirebaseConfigured && targetUid) {
+          saveUser(targetUid, {
+            uid: targetUid,
+            role: "customer",
+            location:
+              newLoc.lat != null && newLoc.lng != null
+                ? {
+                    lat: Number(newLoc.lat),
+                    lng: Number(newLoc.lng),
+                    area: areaLabelHi,
+                    englishArea: areaLabelEn,
+                    city: newLoc.city || "",
+                    pincode: newLoc.pincode || "",
+                    name: newLoc.name || areaLabelHi,
+                    source: newLoc.source || "manual",
+                  }
+                : null,
+            deliveryAddress: {
+              address: [merged.houseFlat, merged.streetArea, merged.landmark].filter(Boolean).join(", "),
+              houseFlat: merged.houseFlat || "",
+              streetArea: merged.streetArea || "",
+              landmark: merged.landmark || "",
+              area: areaLabelHi,
+              englishArea: areaLabelEn,
+              city: newLoc.city || "",
+              pincode: newLoc.pincode || "",
+              lat: newLoc.lat != null ? Number(newLoc.lat) : null,
+              lng: newLoc.lng != null ? Number(newLoc.lng) : null,
+            },
+            updatedAt: new Date().toISOString(),
+          }).catch((e) => console.warn("[Firestore] sync customer location:", e.message));
+        }
+
+        return merged;
+      });
+    },
+    [currentUser]
+  );
+
+  // One-tap GPS detect + reverse-geocode helper
+  const detectLocationNow = useCallback(async () => {
+    const resolved = await detectAndResolveLocation(lang);
+    setLocation(resolved);
+    return resolved;
+  }, [lang, setLocation]);
 
   // 1. Subscribe to active mills (Live Firestore)
   useEffect(() => {
@@ -866,8 +1022,9 @@ export function useCustomerStore() {
         deliveryAddress: {
           address: fullAddress,
           houseFlat: addressDetails.flatNumber || "",
+          streetArea: addressDetails.streetArea || "",
           landmark: addressDetails.landmark || "",
-          area: addressDetails.area || location?.area || "",
+          area: addressDetails.area || location?.area || addressDetails.streetArea || "",
           city: addressDetails.city || location?.city || "",
           pincode: addressDetails.pincode || location?.pincode || "",
           instructions: addressDetails.instructions || "",
@@ -926,6 +1083,27 @@ export function useCustomerStore() {
         updatedAt: new Date().toISOString(),
       };
 
+      // Remember normalized phone & full delivery profile locally so repeat orders prefill automatically
+      setUserProfileState((prev) => {
+        const updatedProfile = {
+          ...prev,
+          uid: assignedCustomerId,
+          role: "customer",
+          name: customerName || prev.name || "",
+          englishName: customerName || prev.englishName || prev.name || "",
+          phone: phoneCheck.normalized || prev.phone || "",
+          houseFlat: addressDetails.flatNumber || prev.houseFlat || "",
+          englishHouseFlat: addressDetails.flatNumber || prev.englishHouseFlat || prev.houseFlat || "",
+          streetArea: addressDetails.streetArea || prev.streetArea || "",
+          englishStreetArea: addressDetails.streetArea || prev.englishStreetArea || prev.streetArea || "",
+          landmark: addressDetails.landmark ?? prev.landmark ?? "",
+          englishLandmark: addressDetails.landmark ?? prev.englishLandmark ?? prev.landmark ?? "",
+          savedLocation: location || prev.savedLocation || null,
+        };
+        setStoredJson(STORAGE_KEYS.PROFILE, updatedProfile);
+        return updatedProfile;
+      });
+
       // Live Firestore write
       if (isFirebaseConfigured) {
         await createCustomerOrder(newOrder);
@@ -933,10 +1111,25 @@ export function useCustomerStore() {
         saveUser(assignedCustomerId, {
           uid: assignedCustomerId,
           displayName: customerName || activeCustomer?.displayName || "ग्राहक (Customer)",
-          phone: customerPhone || activeCustomer?.phoneNumber || "",
-          phoneNumber: customerPhone || activeCustomer?.phoneNumber || "",
+          englishDisplayName: customerName || activeCustomer?.displayName || "Customer",
+          phone: phoneCheck.normalized || customerPhone || activeCustomer?.phoneNumber || "",
+          phoneNumber: phoneCheck.normalized || customerPhone || activeCustomer?.phoneNumber || "",
           role: "customer", // explicit role: "customer"
           status: "active",
+          ...(location?.lat != null && location?.lng != null
+            ? {
+                location: {
+                  lat: Number(location.lat),
+                  lng: Number(location.lng),
+                  area: location.area || "",
+                  englishArea: location.englishArea || location.area || "",
+                  city: location.city || "",
+                  pincode: location.pincode || "",
+                  name: location.name || location.area || "",
+                  source: location.source || "manual",
+                },
+              }
+            : {}),
           deliveryAddress: newOrder.deliveryAddress,
           lastOrderAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -1122,6 +1315,7 @@ export function useCustomerStore() {
     updateProfile,
     location,
     setLocation,
+    detectLocationNow,
     allMills,
     nearbyMills,
     deliverableMills,
